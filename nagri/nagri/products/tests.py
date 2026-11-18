@@ -215,6 +215,180 @@ class ProductTests(TestCase):
         self.assertTrue(Product.objects.filter(is_featured=True).exists())
         self.assertTrue(Product.objects.filter(is_bestseller=True).exists())
 
+    def test_voice_search_extracts_brand_category_budget_and_attribute(self):
+        category = Category.objects.create(name="Electronics", slug="electronics")
+        subcategory = SubCategory.objects.create(
+            name="Mobiles",
+            slug="mobiles",
+            category=category,
+        )
+        product = Product.objects.create(
+            name="Galaxy A55",
+            slug="galaxy-a55-voice-search",
+            category=category,
+            subcategory=subcategory,
+            brand="Samsung",
+            price=Decimal("14999.00"),
+        )
+        definition = ProductAttributeDefinition.objects.create(
+            category=category,
+            key="ram",
+            label="RAM",
+            data_type="integer",
+            unit="GB",
+        )
+        ProductAttributeValue.objects.create(
+            product=product,
+            definition=definition,
+            value=8,
+        )
+        Product.objects.create(
+            name="Unapproved Galaxy",
+            slug="unapproved-galaxy-voice-search",
+            category=category,
+            subcategory=subcategory,
+            brand="Samsung",
+            price=Decimal("12000.00"),
+            review_status="pending_review",
+        )
+
+        response = self.client.get(
+            "/products/",
+            {
+                "search": "Show Samsung phones under 15000 rupees with 8GB RAM",
+                "voice_search": "1",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context["products"]), [product])
+        self.assertEqual(response.context["search"], "Show Samsung phones under 15000 rupees with 8GB RAM")
+        self.assertTrue(response.context["voice_search"])
+
+        mismatched_unit_response = self.client.get(
+            "/products/",
+            {
+                "search": "Show Samsung phones under 15000 rupees with 8MB RAM",
+                "voice_search": "1",
+            },
+        )
+        self.assertEqual(list(mismatched_unit_response.context["products"]), [])
+
+    def test_hindi_voice_search_extracts_budget_and_category(self):
+        category = Category.objects.create(name="Shoes", slug="shoes")
+        affordable_product = Product.objects.create(
+            name="Everyday Shoes",
+            slug="everyday-shoes-hindi-voice",
+            category=category,
+            price=Decimal("450.00"),
+        )
+        Product.objects.create(
+            name="Premium Shoes",
+            slug="premium-shoes-hindi-voice",
+            category=category,
+            price=Decimal("1200.00"),
+        )
+
+        response = self.client.get(
+            "/products/",
+            {"search": "मुझे ५०० रुपये के अंदर जूते दिखाओ", "voice_search": "1"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["category"], str(category.pk))
+        self.assertEqual(response.context["max_price"], "500")
+        self.assertEqual(list(response.context["products"]), [affordable_product])
+
+    def test_hinglish_voice_search_extracts_budget_and_category(self):
+        category = Category.objects.create(name="Headphones", slug="headphones")
+        affordable_product = Product.objects.create(
+            name="Bluetooth Headphones",
+            slug="bluetooth-headphones-hinglish-voice",
+            category=category,
+            price=Decimal("1200.00"),
+        )
+        Product.objects.create(
+            name="Premium Bluetooth Headphones",
+            slug="premium-bluetooth-headphones-hinglish-voice",
+            category=category,
+            price=Decimal("2200.00"),
+        )
+
+        response = self.client.get(
+            "/products/",
+            {"search": "Mujhe 1500 ke andar Bluetooth headphones dikhao", "voice_search": "1"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context["products"]), [affordable_product])
+
+    def test_voice_search_understands_college_bag_category_without_inventing_attributes(self):
+        category = Category.objects.create(name="Bags", slug="bags")
+        backpack = Product.objects.create(
+            name="Everyday Backpack",
+            slug="everyday-backpack-college-voice",
+            category=category,
+            price=Decimal("799.00"),
+        )
+
+        response = self.client.get(
+            "/products/",
+            {"search": "मुझे कॉलेज के लिए अच्छा बैग चाहिए", "voice_search": "1"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context["products"]), [backpack])
+
+    def test_voice_search_low_price_request_sorts_matching_products(self):
+        category = Category.objects.create(name="Headphones", slug="headphones-low-price")
+        expensive_product = Product.objects.create(
+            name="Bluetooth Headphones Pro",
+            slug="bluetooth-headphones-expensive-voice",
+            category=category,
+            price=Decimal("2400.00"),
+        )
+        affordable_product = Product.objects.create(
+            name="Bluetooth Headphones",
+            slug="bluetooth-headphones-affordable-voice",
+            category=category,
+            price=Decimal("900.00"),
+        )
+
+        response = self.client.get(
+            "/products/",
+            {"search": "कम कीमत में अच्छे Bluetooth headphones दिखाओ", "voice_search": "1"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context["products"]), [affordable_product, expensive_product])
+
+    def test_text_search_does_not_apply_voice_intent_parsing(self):
+        category = Category.objects.create(name="Laptops", slug="laptops")
+        Product.objects.create(
+            name="Budget Laptop",
+            slug="budget-laptop-text-search",
+            category=category,
+            price=Decimal("12000.00"),
+        )
+
+        response = self.client.get("/products/", {"search": "under 15000"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context["products"]), [])
+
+    def test_search_query_length_is_validated_for_storefront_and_api(self):
+        long_search = "x" * 201
+
+        self.assertEqual(
+            self.client.get("/products/", {"search": long_search}).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.get(reverse("products-api-list"), {"search": long_search}).status_code,
+            400,
+        )
+        self.assertEqual(self.client.get("/products/", {"max_price": "NaN"}).status_code, 400)
+
     def test_product_list_is_paginated_and_has_empty_state_messages(self):
         category = Category.objects.create(name="Groceries", slug="groceries")
 

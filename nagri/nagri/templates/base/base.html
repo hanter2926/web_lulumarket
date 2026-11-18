@@ -65,9 +65,14 @@
             </div>
 
             <div class="topnav-center">
-                <form class="search-bar desktop-search" method="get" action="{% url 'product_list' %}">
-                    <input type="search" name="search" placeholder="Search for products, brands and categories" value="{{ search_query|default:'' }}" aria-label="Search">
-                    <button class="search-btn" type="submit"><i class="fas fa-search"></i></button>
+                <form class="search-bar desktop-search voice-search-form" method="get" action="{% url 'product_list' %}">
+                    <input type="search" name="search" maxlength="200" placeholder="Search for products, brands and categories" value="{% if search %}{{ search }}{% elif search_query %}{{ search_query }}{% endif %}" aria-label="Search">
+                    <input type="hidden" name="voice_search" value="{% if voice_search %}1{% else %}0{% endif %}">
+                    <button class="voice-language-toggle" type="button" aria-label="Voice search language: English (India). Click to switch to Hindi." data-language="en-IN">EN</button>
+                    <button class="voice-search-button" type="button" aria-label="Search by voice" title="Search by voice"><i class="fas fa-microphone" aria-hidden="true"></i></button>
+                    <button class="voice-search-cancel" type="button" aria-label="Cancel voice search" hidden><i class="fas fa-stop" aria-hidden="true"></i></button>
+                    <span class="voice-search-status" role="status" aria-live="polite" aria-atomic="true"></span>
+                    <button class="search-btn" type="submit" aria-label="Search"><i class="fas fa-search"></i></button>
                 </form>
             </div>
 
@@ -318,6 +323,7 @@
     <!-- Base JS -->
     <script src="{% static 'js/base/main.js' %}"></script>
     <script src="{% static 'js/base/navbar.js' %}"></script>
+    <script src="{% static 'js/base/voice-search.js' %}"></script>
     <!-- PWA JS -->
     <script src="{% static 'js/pwa/indexeddb.js' %}"></script>
     <script src="{% static 'js/pwa/sync-manager.js' %}"></script>

@@ -139,8 +139,13 @@
 <section class="search-section py-4 bg-light">
     <div class="container">
         <div class="search-box">
-            <form method="get" action="{% url 'product_list' %}" class="search-form-large mobile-only-search">
-                <input type="text" name="search" class="search-input-large" placeholder="Search for products..." value="">
+            <form method="get" action="{% url 'product_list' %}" class="search-form-large mobile-only-search voice-search-form">
+                <input type="search" name="search" maxlength="200" class="search-input-large" placeholder="Search for products..." value="">
+                <input type="hidden" name="voice_search" value="0">
+                <button class="voice-language-toggle" type="button" aria-label="Voice search language: English (India). Click to switch to Hindi." data-language="en-IN">EN</button>
+                <button class="voice-search-button" type="button" aria-label="Search by voice" title="Search by voice"><i class="fas fa-microphone" aria-hidden="true"></i></button>
+                <button class="voice-search-cancel" type="button" aria-label="Cancel voice search" hidden><i class="fas fa-stop" aria-hidden="true"></i></button>
+                <span class="voice-search-status" role="status" aria-live="polite" aria-atomic="true"></span>
                 <button type="submit" class="btn btn-primary">Search</button>
             </form>
         </div>
