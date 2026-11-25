@@ -64,6 +64,10 @@ from .email_otp import (
     request_email_otp,
     verify_email_otp,
 )
+from .login_throttle import (
+    password_login_is_throttled,
+    record_failed_password_login,
+)
 from urllib.parse import urlparse
 
 PHONE_CHANGE_OTP_MAX_ATTEMPTS = 5
@@ -626,8 +630,16 @@ class UserViewSet(viewsets.ModelViewSet):
         if not email or not password:
             return Response({"detail": "Email and password are required."}, status=status.HTTP_400_BAD_REQUEST)
 
+        ip_address = request.META.get("REMOTE_ADDR")
+        if password_login_is_throttled(email, ip_address):
+            return Response(
+                {"detail": "Invalid credentials. Please try again later."},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
         user = CustomUser.objects.filter(email__iexact=email).first()
         if not user or not user.check_password(password):
+            record_failed_password_login(email, ip_address)
             return Response({"detail": "Invalid credentials."}, status=status.HTTP_401_UNAUTHORIZED)
 
         if (
@@ -1497,12 +1509,26 @@ def email_login_view(request):
         password = request.POST.get("password") or ""
         next_url = request.POST.get("next") or request.GET.get("next") or ""
         safe_next_url = _safe_next_url(request, next_url)
+        ip_address = request.META.get("REMOTE_ADDR")
 
         if not email or not password:
             return render(request, "accounts/auth.html", {"active_tab": "login", "error": "Email and password are required.", "next": safe_next_url})
 
+        if password_login_is_throttled(email, ip_address):
+            return render(
+                request,
+                "accounts/auth.html",
+                {
+                    "active_tab": "login",
+                    "error": "Invalid email or password. Please try again later.",
+                    "next": safe_next_url,
+                },
+                status=429,
+            )
+
         user = CustomUser.objects.filter(email__iexact=email).first()
         if not user:
+            record_failed_password_login(email, ip_address)
             return render(request, "accounts/auth.html", {"active_tab": "login", "error": "Invalid email or password.", "next": safe_next_url})
 
         if (
@@ -1511,6 +1537,7 @@ def email_login_view(request):
             and not user.is_email_verified
         ):
             if not user.check_password(password):
+                record_failed_password_login(email, ip_address)
                 return render(request, "accounts/auth.html", {"active_tab": "login", "error": "Invalid email or password.", "next": safe_next_url})
 
             request.session["signup_email_verification_email"] = user.email
@@ -1525,11 +1552,13 @@ def email_login_view(request):
             or not getattr(user, "is_active", True)
         ):
             if not user.check_password(password):
+                record_failed_password_login(email, ip_address)
                 return render(request, "accounts/auth.html", {"active_tab": "login", "error": "Invalid email or password.", "next": safe_next_url})
             return render(request, "accounts/auth.html", {"active_tab": "login", "error": "Your account is inactive. Please contact support.", "next": safe_next_url})
 
         if not user.is_email_verified:
             if not user.check_password(password):
+                record_failed_password_login(email, ip_address)
                 return render(request, "accounts/auth.html", {"active_tab": "login", "error": "Invalid email or password.", "next": safe_next_url})
             return render(
                 request,
@@ -1543,6 +1572,7 @@ def email_login_view(request):
 
         authenticated_user = authenticate(request, username=user.email, password=password)
         if authenticated_user is None:
+            record_failed_password_login(email, ip_address)
             return render(request, "accounts/auth.html", {"active_tab": "login", "error": "Invalid email or password.", "next": safe_next_url})
 
         if (

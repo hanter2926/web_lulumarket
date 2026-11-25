@@ -181,6 +181,25 @@ class EmailOTPThrottle(models.Model):
         ]
 
 
+class PasswordLoginThrottle(models.Model):
+    class Scope(models.TextChoices):
+        EMAIL = "email", "Email"
+        IP = "ip", "IP address"
+
+    scope = models.CharField(max_length=5, choices=Scope.choices)
+    identity_digest = models.CharField(max_length=64)
+    window_started_at = models.DateTimeField(default=timezone.now, db_index=True)
+    failure_count = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["scope", "identity_digest"],
+                name="accounts_password_login_scope_digest",
+            ),
+        ]
+
+
 class Address(models.Model):
     LABEL_CHOICES = (
         ("Home", "Home"),

@@ -33,6 +33,12 @@ from .email_otp import (
     request_email_otp,
     verify_email_otp,
 )
+from .login_throttle import (
+    PASSWORD_LOGIN_MAX_FAILURES,
+    PASSWORD_LOGIN_WINDOW,
+    password_login_is_throttled,
+    record_failed_password_login,
+)
 from .email_delivery import (
     BrevoAPIError,
     EmailDeliveryConfigurationError,
@@ -45,6 +51,7 @@ from .models import (
     CustomUser,
     EmailOTPChallenge,
     EmailOTPThrottle,
+    PasswordLoginThrottle,
     PendingSignup,
     UserProfile,
 )
@@ -1559,6 +1566,78 @@ class PhoneOTPAPISecurityTests(TestCase):
 
 
 class AccountSecurityTests(TestCase):
+    def test_password_login_throttle_is_shared_by_browser_and_api(self):
+        user = CustomUser.objects.create_user(
+            email="throttle@example.com",
+            username="throttle-user",
+            password="StrongPass123",
+            is_active=True,
+            is_email_verified=True,
+        )
+
+        for _ in range(PASSWORD_LOGIN_MAX_FAILURES - 1):
+            response = self.client.post(
+                reverse("accounts:email_login"),
+                {"email": user.email, "password": "wrong-password"},
+                REMOTE_ADDR="192.0.2.10",
+            )
+            self.assertEqual(response.status_code, 200)
+
+        api_response = self.client.post(
+            reverse("accounts:users-login"),
+            {"email": user.email, "password": "wrong-password"},
+            content_type="application/json",
+            REMOTE_ADDR="192.0.2.10",
+        )
+        self.assertEqual(api_response.status_code, 401)
+
+        throttled_api_response = self.client.post(
+            reverse("accounts:users-login"),
+            {"email": user.email, "password": "StrongPass123"},
+            content_type="application/json",
+            REMOTE_ADDR="192.0.2.10",
+        )
+        self.assertEqual(throttled_api_response.status_code, 429)
+
+        throttled_response = self.client.post(
+            reverse("accounts:email_login"),
+            {"email": user.email, "password": "StrongPass123"},
+            REMOTE_ADDR="192.0.2.10",
+        )
+        self.assertEqual(throttled_response.status_code, 429)
+        self.assertFalse(throttled_response.wsgi_request.user.is_authenticated)
+
+    def test_password_login_throttle_enforces_email_and_ip_limits(self):
+        email = "target@example.com"
+        for attempt in range(PASSWORD_LOGIN_MAX_FAILURES):
+            record_failed_password_login(email, f"192.0.2.{attempt + 1}")
+        self.assertTrue(password_login_is_throttled(email, "192.0.2.20"))
+
+        PasswordLoginThrottle.objects.all().delete()
+        for attempt in range(PASSWORD_LOGIN_MAX_FAILURES):
+            record_failed_password_login(f"user{attempt}@example.com", "192.0.2.30")
+        self.assertTrue(
+            password_login_is_throttled("another-user@example.com", "192.0.2.30")
+        )
+
+    def test_password_login_throttle_expires_after_its_window(self):
+        email = "expired-throttle@example.com"
+        ip_address = "192.0.2.40"
+        for _ in range(PASSWORD_LOGIN_MAX_FAILURES):
+            record_failed_password_login(email, ip_address)
+
+        PasswordLoginThrottle.objects.update(
+            window_started_at=timezone.now() - PASSWORD_LOGIN_WINDOW
+        )
+        self.assertFalse(password_login_is_throttled(email, ip_address))
+
+        record_failed_password_login(email, ip_address)
+        throttle = PasswordLoginThrottle.objects.get(
+            scope=PasswordLoginThrottle.Scope.EMAIL,
+        )
+        throttle.refresh_from_db()
+        self.assertEqual(throttle.failure_count, 1)
+
     @override_settings(
         EMAIL_PROVIDER="smtp",
         EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
