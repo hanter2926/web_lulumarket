@@ -33,7 +33,7 @@ from .models import (
 
 
 def food_menu(request):
-    return render(request, 'food/menu.html')
+    return render(request, "food/food_menu.html")
 
 
 # 1. OWNER REGISTER
@@ -65,7 +65,7 @@ def owner_register(request):
 
         return redirect("owner_dashboard")
 
-    return render(request, "owner_register.html")
+    return render(request, "food/owner_register.html")
 
 
 # 2. OWNER LOGIN
@@ -89,7 +89,7 @@ def owner_login(request):
     else:
         messages.error(request, "Invalid username or password")
 
-    return render(request, "owner_login.html")
+    return render(request, "food/owner_login.html")
 
 
 # 3. OWNER LOGOUT
@@ -132,7 +132,7 @@ def owner_dashboard(request):
     }
 
     return render(
-        request, "owner_dashboard.html", context
+        request, "food/owner_dashboard.html", context
     )
 
 
@@ -154,7 +154,7 @@ def restaurant_create(request):
         messages.success(request, "Restaurant created successfully")
         return redirect("owner_dashboard")
 
-    return render(request, "restaurant_create.html")
+    return render(request, "food/restaurant_create.html")
 
 
 # 6. RESTAURANT TABLE LIST
@@ -184,7 +184,7 @@ def table_list(request):
         restaurant=restaurant
     )
 
-    return render(request, "table_list.html", {
+    return render(request, "food/table_list.html", {
         "restaurant": restaurant,
         "tables": tables
     })
@@ -203,7 +203,7 @@ def food_menu(request, restaurant_id):
         is_available=True
     )
 
-    return render(request, "food_menu.html", {
+    return render(request, "food/food_menu.html", {
         "restaurant": restaurant,
         "foods": foods
     })
@@ -217,7 +217,7 @@ def food_detail(request, food_id):
         Food, id=food_id, is_available=True
     )
 
-    return render(request, "food_detail.html", {
+    return render(request, "food/food_detail.html", {
         "food": food
     })
 
@@ -274,7 +274,7 @@ def food_cart(request):
         total += subtotal
         restaurant_ids.add(food.restaurant_id)
 
-    return render(request, "food_cart.html", {
+    return render(request, "food/food_cart.html", {
         "cart_items": cart_items,
         "total": total,
         "multiple_restaurants": len(restaurant_ids) > 1
@@ -355,7 +355,7 @@ def place_order(request):
 
     messages.success(request, "Order placed successfully")
 
-    return render(request, "order_success.html", {
+    return render(request, "food/order_success.html", {
         "order": order
     })
 
@@ -386,7 +386,7 @@ def owner_register(request):
         login(request, user)
         return redirect("owner_dashboard")
 
-    return render(request, "owner_register.html")
+    return render(request, "food/owner_register.html")
 
 
 # OWNER LOGIN
@@ -404,7 +404,7 @@ def owner_login(request):
 
         messages.error(request, "Invalid username or password")
 
-    return render(request, "owner_login.html")
+    return render(request, "food/owner_login.html")
 
 
 # LOGOUT
@@ -428,7 +428,7 @@ def restaurant_create(request):
         messages.success(request, "Restaurant created")
         return redirect("owner_dashboard")
 
-    return render(request, "restaurant_create.html")
+    return render(request, "food/restaurant_create.html")
 
 
 # OWNER DASHBOARD
@@ -447,7 +447,7 @@ def owner_dashboard(request):
         ).count(),
     }
 
-    return render(request, "owner_dashboard.html", context)
+    return render(request, "food/owner_dashboard.html", context)
 
 
 # PRODUCT MANAGEMENT
@@ -459,7 +459,7 @@ def product_list(request, restaurant_id):
 
     products = Food.objects.filter(restaurant=restaurant)
 
-    return render(request, "product_list.html", {
+    return render(request, "food/product_list.html", {
         "restaurant": restaurant,
         "products": products
     })
@@ -484,7 +484,7 @@ def product_create(request, restaurant_id):
         messages.success(request, "Product added")
         return redirect("product_list", restaurant_id=restaurant.id)
 
-    return render(request, "product_form.html", {
+    return render(request, "food/product_form.html", {
         "restaurant": restaurant
     })
 
@@ -515,7 +515,7 @@ def product_edit(request, restaurant_id, product_id):
         messages.success(request, "Product updated")
         return redirect("product_list", restaurant_id=restaurant.id)
 
-    return render(request, "product_form.html", {
+    return render(request, "food/product_form.html", {
         "restaurant": restaurant,
         "product": product
     })
@@ -572,7 +572,7 @@ def food_menu(request, restaurant_id):
         is_available=True
     )
 
-    return render(request, "food_menu.html", {
+    return render(request, "food/food_menu.html", {
         "restaurant": restaurant,
         "foods": foods
     })
@@ -585,7 +585,7 @@ def food_detail(request, food_id):
         is_available=True
     )
 
-    return render(request, "food_detail.html", {
+    return render(request, "food/food_detail.html", {
         "food": food
     })
 
@@ -639,7 +639,7 @@ def food_cart(request):
             "subtotal": subtotal
         })
 
-    return render(request, "food_cart.html", {
+    return render(request, "food/food_cart.html", {
         "cart_items": cart_items,
         "total": total
     })
@@ -715,7 +715,7 @@ def place_order(request):
     request.session["cart"] = {}
     request.session.pop("cart_restaurant", None)
 
-    return render(request, "order_success.html", {
+    return render(request, "food/order_success.html", {
         "order": order
     })
 
@@ -731,7 +731,7 @@ def owner_orders(request, restaurant_id):
         restaurant=restaurant
     ).order_by("-created_at")
 
-    return render(request, "owner_orders.html", {
+    return render(request, "food/owner_orders.html", {
         "restaurant": restaurant,
         "orders": orders
     })
