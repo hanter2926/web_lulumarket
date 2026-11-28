@@ -1,0 +1,27 @@
+
+<h1>{{ restaurant.name }} - Product Management</h1>
+
+<a href="{% url 'product_create' restaurant.id %}">Add New Product</a>
+
+{% for product in products %}
+    <hr>
+    <h3>{{ product.name }}</h3>
+    <p>Price: ₹{{ product.price }}</p>
+    <p>{{ product.description }}</p>
+
+    {% if product.image %}
+        <img src="{{ product.image.url }}" width="120">
+    {% endif %}
+
+    <p>Available: {{ product.is_available }}</p>
+
+    <a href="{% url 'product_edit' restaurant.id product.id %}">Edit</a>
+
+    <form method="POST"
+          action="{% url 'product_delete' restaurant.id product.id %}">
+        {% csrf_token %}
+        <button type="submit">Delete</button>
+    </form>
+{% empty %}
+    <p>No products found.</p>
+{% endfor %}

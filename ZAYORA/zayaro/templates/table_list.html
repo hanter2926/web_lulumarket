@@ -1,0 +1,26 @@
+
+<h2>{{ restaurant.name }} - Restaurant Tables</h2>
+
+<form method="POST">
+    {% csrf_token %}
+
+    <input type="number" name="table_number"
+           placeholder="Table Number" min="1" required>
+
+    <input type="number" name="capacity"
+           placeholder="Capacity" min="1" value="4" required>
+
+    <button type="submit">Add Table</button>
+</form>
+
+<hr>
+
+{% for table in tables %}
+    <p>
+        Table {{ table.table_number }}
+        - Capacity: {{ table.capacity }}
+        - Available: {{ table.is_available }}
+    </p>
+{% empty %}
+    <p>No tables available.</p>
+{% endfor %}

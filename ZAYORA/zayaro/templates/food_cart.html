@@ -1,0 +1,26 @@
+
+<h1>Customer Cart</h1>
+
+{% for item in cart_items %}
+    <h3>{{ item.food.name }}</h3>
+    <p>Price: ₹{{ item.food.price }}</p>
+    <p>Quantity: {{ item.quantity }}</p>
+    <p>Subtotal: ₹{{ item.subtotal }}</p>
+    <hr>
+{% empty %}
+    <p>Your Cart is Empty</p>
+{% endfor %}
+
+<h2>Total: ₹{{ total }}</h2>
+
+{% if cart_items %}
+<form method="POST" action="{% url 'place_order' %}">
+    {% csrf_token %}
+
+    <input name="customer_name" placeholder="Your Name" required>
+    <input name="customer_phone" type="tel"
+           placeholder="Mobile Number" required>
+
+    <button type="submit">Place Order</button>
+</form>
+{% endif %}

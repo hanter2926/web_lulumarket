@@ -1,0 +1,17 @@
+
+<h1>{{ restaurant.name }} - Customer Orders</h1>
+
+{% for order in orders %}
+    <hr>
+    <h3>Order #{{ order.id }}</h3>
+    <p>Customer: {{ order.customer_name }}</p>
+    <p>Phone: {{ order.customer_phone }}</p>
+    <p>Total: ₹{{ order.total_amount }}</p>
+    <p>Status: {{ order.get_status_display }}</p>
+
+    {% for item in order.items.all %}
+        <p>{{ item.food.name }} × {{ item.quantity }}</p>
+    {% endfor %}
+{% empty %}
+    <p>No Orders Found</p>
+{% endfor %}

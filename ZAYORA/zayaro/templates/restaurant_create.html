@@ -1,0 +1,13 @@
+
+<h2>Create Restaurant</h2>
+
+<form method="POST">
+    {% csrf_token %}
+
+    <input name="name" placeholder="Restaurant Name" required>
+    <textarea name="description" placeholder="Description"></textarea>
+    <textarea name="address" placeholder="Address" required></textarea>
+    <input name="phone" placeholder="Phone Number" required>
+
+    <button type="submit">Create Restaurant</button>
+</form>
