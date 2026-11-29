@@ -911,6 +911,31 @@ a:focus-visible {
     min-height: 150px;
 }
 
+.location-picker {
+    display: grid;
+    gap: 0.8rem;
+    padding: 1rem;
+    border: 1px solid #e5dcf8;
+    border-radius: 0.9rem;
+    background: #faf8ff;
+}
+
+.location-picker h2,
+.location-picker p {
+    margin-bottom: 0.25rem;
+}
+
+.location-button {
+    justify-self: start;
+}
+
+.location-status {
+    min-height: 1.4em;
+    margin: 0;
+    color: #756e87;
+    font-size: 0.9rem;
+}
+
 .customer-hero {
     display: grid;
     align-items: center;

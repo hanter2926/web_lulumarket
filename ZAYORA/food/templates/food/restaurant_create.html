@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Add restaurant | Zayaro</title>
     <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
+    <script src="{% static 'food/js/restaurant-location.js' %}" defer></script>
 </head>
 <body>
 {% include "food/owner_navigation.html" %}
@@ -24,20 +25,66 @@
         {% csrf_token %}
         <label>
             Restaurant name
-            <input name="name" maxlength="200" autocomplete="organization" required>
+            <input
+                name="name"
+                maxlength="200"
+                autocomplete="organization"
+                value="{{ form_data.name|default:'' }}"
+                required
+            >
         </label>
         <label>
             Description
-            <textarea name="description" rows="4"></textarea>
+            <textarea name="description" rows="4">{{ form_data.description|default:'' }}</textarea>
         </label>
         <label>
             Address
-            <textarea name="address" rows="3" autocomplete="street-address" required></textarea>
+            <textarea
+                name="address"
+                rows="3"
+                autocomplete="street-address"
+                required
+            >{{ form_data.address|default:'' }}</textarea>
         </label>
         <label>
             Phone number
-            <input name="phone" type="tel" maxlength="15" autocomplete="tel" required>
+            <input
+                name="phone"
+                type="tel"
+                maxlength="15"
+                autocomplete="tel"
+                value="{{ form_data.phone|default:'' }}"
+                required
+            >
         </label>
+        <section class="location-picker" aria-labelledby="shop-location-title">
+            <div>
+                <h2 id="shop-location-title">Shop location</h2>
+                <p class="muted">
+                    Add coordinates for this restaurant. Your address stays editable.
+                </p>
+            </div>
+            <button
+                class="button button-secondary location-button"
+                type="button"
+                data-use-current-location
+            >Use current location</button>
+            <p class="location-status" data-location-status role="status" aria-live="polite">
+                Location is optional. You can enter the address manually.
+            </p>
+            <input
+                type="hidden"
+                name="latitude"
+                value="{{ form_data.latitude|default:'' }}"
+                data-latitude
+            >
+            <input
+                type="hidden"
+                name="longitude"
+                value="{{ form_data.longitude|default:'' }}"
+                data-longitude
+            >
+        </section>
         <div class="button-row">
             <button type="submit">Save restaurant</button>
             <a class="button button-secondary" href="{% url 'owner_dashboard' %}">Cancel</a>

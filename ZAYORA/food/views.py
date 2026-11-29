@@ -1,5 +1,5 @@
 import uuid
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from io import BytesIO
 
 import qrcode
@@ -15,6 +15,24 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import Food, Order, OrderItem, Restaurant, RestaurantTable
+
+
+def _parse_coordinate(value, minimum, maximum):
+    if not value:
+        return None
+
+    try:
+        coordinate = Decimal(value)
+    except InvalidOperation as error:
+        raise ValueError from error
+
+    if not coordinate.is_finite() or not minimum <= coordinate <= maximum:
+        raise ValueError
+
+    try:
+        return coordinate.quantize(Decimal("0.000001"))
+    except InvalidOperation as error:
+        raise ValueError from error
 
 
 def customer_home(request):
@@ -212,12 +230,42 @@ def owner_logout(request):
 @login_required
 def restaurant_create(request):
     if request.method == "POST":
+        latitude_text = request.POST.get("latitude", "").strip()
+        longitude_text = request.POST.get("longitude", "").strip()
+        try:
+            latitude = _parse_coordinate(
+                latitude_text,
+                Decimal("-90"),
+                Decimal("90"),
+            )
+            longitude = _parse_coordinate(
+                longitude_text,
+                Decimal("-180"),
+                Decimal("180"),
+            )
+        except ValueError:
+            messages.error(request, "Enter a valid shop location.")
+            return render(request, "food/restaurant_create.html", {
+                "form_data": request.POST,
+            })
+
+        if (latitude is None) != (longitude is None):
+            messages.error(
+                request,
+                "Both location coordinates are required. Try using the location button again.",
+            )
+            return render(request, "food/restaurant_create.html", {
+                "form_data": request.POST,
+            })
+
         Restaurant.objects.create(
             owner=request.user,
             name=request.POST.get("name"),
             description=request.POST.get("description", ""),
             address=request.POST.get("address"),
-            phone=request.POST.get("phone")
+            phone=request.POST.get("phone"),
+            latitude=latitude,
+            longitude=longitude,
         )
         messages.success(request, "Restaurant created")
         return redirect("owner_dashboard")

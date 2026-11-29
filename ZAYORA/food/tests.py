@@ -179,6 +179,75 @@ class OwnerUiPageTests(TestCase):
                 self.assertContains(response, "Owner navigation")
 
 
+class RestaurantLocationTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            username="location-owner",
+            password="test-password",
+        )
+        self.client.force_login(self.owner)
+        self.create_url = reverse("restaurant_create")
+
+    def restaurant_data(self, **extra):
+        data = {
+            "name": "Location Restaurant",
+            "description": "A neighborhood shop",
+            "address": "10 Example Road",
+            "phone": "1234567890",
+        }
+        data.update(extra)
+        return data
+
+    def test_restaurant_can_be_created_with_manual_address_only(self):
+        response = self.client.post(
+            self.create_url,
+            self.restaurant_data(),
+        )
+
+        self.assertRedirects(response, reverse("owner_dashboard"))
+        restaurant = Restaurant.objects.get(owner=self.owner)
+        self.assertEqual(restaurant.address, "10 Example Road")
+        self.assertIsNone(restaurant.latitude)
+        self.assertIsNone(restaurant.longitude)
+
+    def test_restaurant_saves_valid_current_location_coordinates(self):
+        response = self.client.post(
+            self.create_url,
+            self.restaurant_data(
+                latitude="37.774900",
+                longitude="-122.419400",
+            ),
+        )
+
+        self.assertRedirects(response, reverse("owner_dashboard"))
+        restaurant = Restaurant.objects.get(owner=self.owner)
+        self.assertEqual(restaurant.latitude, Decimal("37.774900"))
+        self.assertEqual(restaurant.longitude, Decimal("-122.419400"))
+
+    def test_out_of_range_coordinates_are_rejected(self):
+        response = self.client.post(
+            self.create_url,
+            self.restaurant_data(
+                latitude="90.000001",
+                longitude="-122.419400",
+            ),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Enter a valid shop location.")
+        self.assertEqual(Restaurant.objects.filter(owner=self.owner).count(), 0)
+
+    def test_incomplete_coordinate_pair_is_rejected(self):
+        response = self.client.post(
+            self.create_url,
+            self.restaurant_data(latitude="37.774900"),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Both location coordinates are required.")
+        self.assertEqual(Restaurant.objects.filter(owner=self.owner).count(), 0)
+
+
 class TableQrOrderingTests(TestCase):
     def setUp(self):
         self.owner = User.objects.create_user(

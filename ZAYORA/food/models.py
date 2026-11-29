@@ -12,6 +12,18 @@ class Restaurant(models.Model):
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     address = models.TextField()
+    latitude = models.DecimalField(
+        max_digits=8,
+        decimal_places=6,
+        null=True,
+        blank=True,
+    )
+    longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+    )
     phone = models.CharField(max_length=15)
     qr_token = models.UUIDField(
         default=uuid.uuid4, unique=True, editable=False
