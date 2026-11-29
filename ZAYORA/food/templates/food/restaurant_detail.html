@@ -1,0 +1,58 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Restaurant details and menu on Zayaro.">
+    <title>{{ restaurant.name }} | Zayaro</title>
+    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
+</head>
+<body>
+{% include "food/public_navigation.html" %}
+<main class="page-shell">
+    <header class="page-header panel restaurant-profile">
+        <div>
+            <p class="eyebrow">Restaurant</p>
+            <h1>{{ restaurant.name }}</h1>
+            {% if restaurant.description %}<p>{{ restaurant.description }}</p>{% endif %}
+            <p class="muted">{{ restaurant.address }}</p>
+            {% if restaurant.phone %}<p class="muted">{{ restaurant.phone }}</p>{% endif %}
+        </div>
+        <p class="muted">
+            Dine-in ordering is available by scanning the QR code on your table.
+        </p>
+    </header>
+
+    <section aria-labelledby="available-menu">
+        <div class="page-header">
+            <div>
+                <p class="eyebrow">Fresh from the kitchen</p>
+                <h2 id="available-menu">Available menu items</h2>
+            </div>
+        </div>
+        <div class="menu-grid">
+            {% for food in foods %}
+                <article class="panel food-card">
+                    {% if food.image %}
+                        <img
+                            class="food-image"
+                            src="{{ food.image.url }}"
+                            alt="{{ food.name }}"
+                            loading="lazy"
+                        >
+                    {% endif %}
+                    <div class="food-card-content">
+                        <h3>{{ food.name }}</h3>
+                        {% if food.description %}<p>{{ food.description }}</p>{% endif %}
+                        <strong class="price">₹{{ food.price }}</strong>
+                    </div>
+                </article>
+            {% empty %}
+                <p class="empty-state">This restaurant has no available menu items right now.</p>
+            {% endfor %}
+        </div>
+    </section>
+</main>
+</body>
+</html>

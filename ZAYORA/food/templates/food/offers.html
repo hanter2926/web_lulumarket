@@ -1,0 +1,31 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Restaurant offers on Zayaro.">
+    <title>Offers | Zayaro</title>
+    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
+</head>
+<body>
+{% include "food/public_navigation.html" %}
+<main class="page-shell narrow-shell">
+    <header class="page-heading">
+        <p class="eyebrow">Good things are on the menu</p>
+        <h1>Offers</h1>
+        <p class="muted">Restaurant deals will appear here when offers are configured.</p>
+    </header>
+
+    <section class="panel empty-feature-card">
+        <span class="feature-mark" aria-hidden="true">&#10022;</span>
+        <h2>No offers are set up yet</h2>
+        <p class="muted">
+            Zayaro does not have active offer or coupon data yet. Browse restaurants
+            and their current menus in the meantime.
+        </p>
+        <a class="button" href="{% url 'restaurant_list' %}">Explore restaurants</a>
+    </section>
+</main>
+</body>
+</html>

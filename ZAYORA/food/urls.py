@@ -3,6 +3,16 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path("app/", views.customer_home, name="customer_home"),
+    path("restaurants/", views.restaurant_list, name="restaurant_list"),
+    path(
+        "restaurants/<int:restaurant_id>/",
+        views.restaurant_detail,
+        name="restaurant_detail",
+    ),
+    path("offers/", views.offers_page, name="offers"),
+    path("account/", views.account_page, name="account"),
+    path("qr-ordering/", views.qr_ordering_guide, name="qr_ordering_guide"),
     path("owner-register/", views.owner_register, name="owner_register"),
     path("owner-login/", views.owner_login, name="owner_login"),
     path("owner-logout/", views.owner_logout, name="owner_logout"),

@@ -1,34 +1,56 @@
-<h2>Restaurant Owner Registration</h2>
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Create owner account | Zayaro</title>
+    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
+</head>
+<body>
+{% include "food/public_navigation.html" %}
+<main class="page-shell narrow-shell auth-shell">
+    <section class="panel auth-card">
+        <p class="eyebrow">Start managing your locations</p>
+        <h1>Create an owner account</h1>
+        <p class="muted">Use one account to manage your restaurant operations.</p>
 
-{% for message in messages %}
-    <p>{{ message }}</p>
-{% endfor %}
+        {% for message in messages %}
+            <p class="message">{{ message }}</p>
+        {% endfor %}
 
-<form method="post">
-    {% csrf_token %}
-    <input
-        type="text"
-        name="username"
-        autocomplete="username"
-        placeholder="Username"
-        required
-    >
-    <input
-        type="email"
-        name="email"
-        autocomplete="email"
-        placeholder="Email"
-        required
-    >
-    <input
-        type="password"
-        name="password"
-        autocomplete="new-password"
-        minlength="8"
-        placeholder="Password (min 8 characters)"
-        required
-    >
-    <button type="submit">Register</button>
-</form>
+        <form class="auth-form" method="post">
+            {% csrf_token %}
+            <label>
+                Username
+                <input
+                    type="text"
+                    name="username"
+                    autocomplete="username"
+                    required
+                >
+            </label>
+            <label>
+                Email
+                <input type="email" name="email" autocomplete="email" required>
+            </label>
+            <label>
+                Password
+                <input
+                    type="password"
+                    name="password"
+                    autocomplete="new-password"
+                    minlength="8"
+                    required
+                >
+            </label>
+            <button class="button button-wide" type="submit">Create account</button>
+        </form>
 
-<a href="{% url 'owner_login' %}">Login</a>
+        <p class="auth-switch">
+            Already registered? <a href="{% url 'owner_login' %}">Login</a>
+        </p>
+    </section>
+</main>
+</body>
+</html>

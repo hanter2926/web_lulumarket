@@ -1,0 +1,30 @@
+<header class="public-app-header">
+    <a class="public-brand" href="{% url 'customer_home' %}" aria-label="Zayaro app home">
+        <span class="public-brand-mark" aria-hidden="true">Z</span>
+        <span>Zayaro</span>
+    </a>
+    <nav class="public-navigation" aria-label="Customer navigation">
+        <a
+            href="{% url 'customer_home' %}"
+            {% if active_nav == "home" %}class="is-active" aria-current="page"{% endif %}
+        >Home</a>
+        <a
+            href="{% url 'restaurant_list' %}"
+            {% if active_nav == "restaurants" %}class="is-active" aria-current="page"{% endif %}
+        >Restaurants</a>
+        <a href="{% url 'reels_feed' %}">Reels</a>
+        <a
+            href="{% url 'offers' %}"
+            {% if active_nav == "offers" %}class="is-active" aria-current="page"{% endif %}
+        >Offers</a>
+        <a
+            href="{% url 'account' %}"
+            {% if active_nav == "account" %}class="is-active" aria-current="page"{% endif %}
+        >Account</a>
+    </nav>
+    <a
+        class="cart-button{% if active_nav == 'cart' %} is-active{% endif %}"
+        href="{% url 'food_cart' %}"
+        aria-label="Open cart"
+    >Cart</a>
+</header>

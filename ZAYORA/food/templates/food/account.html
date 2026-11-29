@@ -1,0 +1,63 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Manage your Zayaro account.">
+    <title>Account | Zayaro</title>
+    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
+</head>
+<body>
+{% include "food/public_navigation.html" %}
+<main class="page-shell narrow-shell">
+    <header class="page-heading">
+        <p class="eyebrow">Your Zayaro profile</p>
+        <h1>My account</h1>
+    </header>
+
+    {% if request.user.is_authenticated %}
+        <section class="panel account-profile">
+            <div class="profile-avatar" aria-hidden="true">
+                {{ request.user.username|slice:":1"|upper }}
+            </div>
+            <div>
+                <p class="eyebrow">Signed in</p>
+                <h2>
+                    {% firstof request.user.get_full_name request.user.username %}
+                </h2>
+                {% if request.user.email %}
+                    <p class="muted">{{ request.user.email }}</p>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="panel account-note">
+            <h2>Restaurant owner account</h2>
+            <p class="muted">
+                This login currently manages restaurants. Customer profiles,
+                saved payment methods and personal order history are not available yet.
+            </p>
+            <div class="button-row">
+                <a class="button" href="{% url 'owner_dashboard' %}">Owner dashboard</a>
+                <a class="button button-secondary" href="{% url 'owner_logout' %}">Sign out</a>
+            </div>
+        </section>
+    {% else %}
+        <section class="panel account-note">
+            <h2>Sign in to your owner account</h2>
+            <p class="muted">
+                Create or sign in to an owner account to manage your restaurant.
+                Guest table ordering does not require an account.
+            </p>
+            <div class="button-row">
+                <a class="button" href="{% url 'owner_login' %}">Owner login</a>
+                <a class="button button-secondary" href="{% url 'owner_register' %}">
+                    Create account
+                </a>
+            </div>
+        </section>
+    {% endif %}
+</main>
+</body>
+</html>

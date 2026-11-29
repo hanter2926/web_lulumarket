@@ -34,6 +34,151 @@ class ProjectStructureTests(SimpleTestCase):
         self.assertEqual(content.count("<form"), 1)
 
 
+class PublicRestaurantDiscoveryTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(username="public-owner")
+        self.restaurant = Restaurant.objects.create(
+            owner=self.owner,
+            name="Green Table",
+            description="Seasonal neighborhood dining",
+            address="1 Main Street",
+            phone="1234567890",
+        )
+        self.other_restaurant = Restaurant.objects.create(
+            owner=self.owner,
+            name="Blue Kitchen",
+            description="Fresh meals",
+            address="2 Side Street",
+            phone="0987654321",
+        )
+        self.food = Food.objects.create(
+            restaurant=self.restaurant,
+            name="Soup",
+            price=Decimal("5.50"),
+        )
+        self.unavailable_food = Food.objects.create(
+            restaurant=self.restaurant,
+            name="Seasonal special",
+            price=Decimal("8.00"),
+            is_available=False,
+        )
+
+    def test_restaurant_list_displays_restaurants_and_profile_links(self):
+        response = self.client.get(reverse("restaurant_list"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.restaurant.name)
+        self.assertContains(response, self.other_restaurant.name)
+        self.assertContains(
+            response,
+            reverse(
+                "restaurant_detail",
+                kwargs={"restaurant_id": self.restaurant.id},
+            ),
+        )
+
+    def test_restaurant_search_filters_by_name_and_address(self):
+        response = self.client.get(reverse("restaurant_list"), {"q": "Main"})
+
+        self.assertContains(response, self.restaurant.name)
+        self.assertNotContains(response, self.other_restaurant.name)
+
+    def test_customer_home_shows_database_restaurants_and_available_dishes(self):
+        response = self.client.get(reverse("customer_home"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.restaurant.name)
+        self.assertContains(response, self.food.name)
+        self.assertNotContains(response, self.unavailable_food.name)
+        self.assertContains(response, reverse("restaurant_list"))
+
+    def test_restaurant_detail_shows_available_food(self):
+        response = self.client.get(
+            reverse(
+                "restaurant_detail",
+                kwargs={"restaurant_id": self.restaurant.id},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.food.name)
+        self.assertNotContains(response, self.unavailable_food.name)
+
+    def test_unknown_restaurant_profile_returns_404(self):
+        response = self.client.get(
+            reverse("restaurant_detail", kwargs={"restaurant_id": 9999})
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+
+class CustomerNavigationPageTests(TestCase):
+    def test_offers_page_explains_that_offers_are_not_configured(self):
+        response = self.client.get(reverse("offers"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "No offers are set up yet")
+        self.assertContains(response, reverse("restaurant_list"))
+
+    def test_account_page_offers_owner_login_without_claiming_customer_features(self):
+        response = self.client.get(reverse("account"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, reverse("owner_login"))
+        self.assertContains(response, "Guest table ordering does not require an account")
+
+    def test_signed_in_account_shows_owner_identity_and_dashboard(self):
+        owner = User.objects.create_user(
+            username="account-owner",
+            password="test-password",
+        )
+        self.client.force_login(owner)
+
+        response = self.client.get(reverse("account"))
+
+        self.assertContains(response, owner.username)
+        self.assertContains(response, reverse("owner_dashboard"))
+        self.assertContains(response, "Customer profiles")
+
+    def test_qr_guide_describes_camera_scan_flow(self):
+        response = self.client.get(reverse("qr_ordering_guide"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Open your phone camera or Google Lens")
+        self.assertContains(response, "No app download is required")
+
+
+class OwnerUiPageTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            username="ui-owner",
+            password="test-password",
+        )
+        self.restaurant = Restaurant.objects.create(
+            owner=self.owner,
+            name="UI Restaurant",
+            address="10 Example Road",
+            phone="1234567890",
+        )
+        self.client.force_login(self.owner)
+
+    def test_owner_pages_render_with_shared_navigation(self):
+        page_urls = [
+            reverse("owner_dashboard"),
+            reverse("restaurant_create"),
+            reverse("table_list") + f"?restaurant_id={self.restaurant.id}",
+            reverse("product_list", kwargs={"restaurant_id": self.restaurant.id}),
+            reverse("product_create", kwargs={"restaurant_id": self.restaurant.id}),
+            reverse("owner_orders", kwargs={"restaurant_id": self.restaurant.id}),
+        ]
+
+        for url in page_urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "Owner navigation")
+
+
 class TableQrOrderingTests(TestCase):
     def setUp(self):
         self.owner = User.objects.create_user(

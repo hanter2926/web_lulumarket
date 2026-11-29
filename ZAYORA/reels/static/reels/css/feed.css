@@ -5,7 +5,7 @@
     --reels-line: rgb(255 255 255 / 12%);
     --reels-text: #f7f8f4;
     --reels-muted: #a9ada6;
-    --reels-accent: #d7f27a;
+    --reels-accent: #c5a6ff;
 }
 
 * {
@@ -350,7 +350,7 @@ button:focus-visible {
         z-index: 5;
         display: grid;
         min-height: calc(3.8rem + env(safe-area-inset-bottom));
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(5, minmax(0, 1fr));
         padding: 0.45rem 0.5rem calc(0.45rem + env(safe-area-inset-bottom));
         border-top: 1px solid var(--reels-line);
         background: rgb(16 17 15 / 96%);

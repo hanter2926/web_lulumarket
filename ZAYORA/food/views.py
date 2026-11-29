@@ -8,13 +8,102 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.db import IntegrityError, transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import Food, Order, OrderItem, Restaurant, RestaurantTable
+
+
+def customer_home(request):
+    restaurants = Restaurant.objects.only(
+        "id",
+        "name",
+        "description",
+        "address",
+    ).order_by("-created_at", "id")[:4]
+    featured_foods = Food.objects.filter(
+        is_available=True,
+    ).select_related("restaurant").only(
+        "id",
+        "name",
+        "description",
+        "price",
+        "image",
+        "restaurant__id",
+        "restaurant__name",
+    ).order_by("-created_at", "id")[:4]
+
+    return render(request, "food/customer_home.html", {
+        "restaurants": restaurants,
+        "featured_foods": featured_foods,
+        "active_nav": "home",
+    })
+
+
+def restaurant_list(request):
+    query = request.GET.get("q", "").strip()[:100]
+    restaurants = Restaurant.objects.order_by("name", "id").values(
+        "id",
+        "name",
+        "description",
+        "address",
+    )
+    if query:
+        restaurants = restaurants.filter(
+            Q(name__icontains=query)
+            | Q(description__icontains=query)
+            | Q(address__icontains=query)
+        )
+
+    return render(request, "food/restaurant_list.html", {
+        "restaurants": restaurants,
+        "query": query,
+        "active_nav": "restaurants",
+    })
+
+
+def restaurant_detail(request, restaurant_id):
+    restaurant = get_object_or_404(
+        Restaurant.objects.only(
+            "id",
+            "name",
+            "description",
+            "address",
+            "phone",
+        ),
+        id=restaurant_id,
+    )
+    foods = Food.objects.filter(
+        restaurant=restaurant,
+        is_available=True,
+    ).order_by("name", "id")
+
+    return render(request, "food/restaurant_detail.html", {
+        "restaurant": restaurant,
+        "foods": foods,
+        "active_nav": "restaurants",
+    })
+
+
+def offers_page(request):
+    return render(request, "food/offers.html", {
+        "active_nav": "offers",
+    })
+
+
+def account_page(request):
+    return render(request, "food/account.html", {
+        "active_nav": "account",
+    })
+
+
+def qr_ordering_guide(request):
+    return render(request, "food/qr_ordering_guide.html", {
+        "active_nav": "restaurants",
+    })
 
 
 # RESTAURANT TABLE LIST
@@ -344,6 +433,7 @@ def _render_food_menu(request, restaurant, table=None):
         "table": table,
         "foods": foods,
         "ordering_enabled": table is not None,
+        "active_nav": "restaurants",
     })
 
 
@@ -384,6 +474,7 @@ def food_detail(request, food_id):
         "food": food,
         "table": qr_context["table"],
         "ordering_enabled": qr_context["ordering_enabled"],
+        "active_nav": "restaurants",
     })
 
 
@@ -516,6 +607,7 @@ def food_cart(request):
         "order_allowed": order_allowed,
         "idempotency_key": idempotency_key,
         "table": qr_context["table"] if qr_context else None,
+        "active_nav": "cart",
     })
 
 

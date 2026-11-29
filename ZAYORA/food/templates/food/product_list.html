@@ -1,27 +1,67 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ restaurant.name }} menu | Zayaro owner</title>
+    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
+</head>
+<body>
+{% include "food/owner_navigation.html" %}
+<main class="page-shell">
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">Menu management</p>
+            <h1>{{ restaurant.name }}</h1>
+            <p class="muted">Manage menu items, prices and availability.</p>
+        </div>
+        <a class="button" href="{% url 'product_create' restaurant.id %}">Add menu item</a>
+    </header>
 
-<h1>{{ restaurant.name }} - Product Management</h1>
+    {% for message in messages %}
+        <p class="message">{{ message }}</p>
+    {% endfor %}
 
-<a href="{% url 'product_create' restaurant.id %}">Add New Product</a>
-
-{% for product in products %}
-    <hr>
-    <h3>{{ product.name }}</h3>
-    <p>Price: ₹{{ product.price }}</p>
-    <p>{{ product.description }}</p>
-
-    {% if product.image %}
-        <img src="{{ product.image.url }}" width="120">
-    {% endif %}
-
-    <p>Available: {{ product.is_available }}</p>
-
-    <a href="{% url 'product_edit' restaurant.id product.id %}">Edit</a>
-
-    <form method="POST"
-          action="{% url 'product_delete' restaurant.id product.id %}">
-        {% csrf_token %}
-        <button type="submit">Delete</button>
-    </form>
-{% empty %}
-    <p>No products found.</p>
-{% endfor %}
+    <section class="menu-grid" aria-label="Restaurant menu items">
+        {% for product in products %}
+            <article class="panel food-card owner-product-card">
+                {% if product.image %}
+                    <img
+                        class="food-image"
+                        src="{{ product.image.url }}"
+                        alt="{{ product.name }}"
+                        loading="lazy"
+                    >
+                {% endif %}
+                <div class="food-card-content">
+                    <div class="product-title-row">
+                        <h2>{{ product.name }}</h2>
+                        <span class="status-badge{% if not product.is_available %} status-cancelled{% endif %}">
+                            {% if product.is_available %}Available{% else %}Unavailable{% endif %}
+                        </span>
+                    </div>
+                    {% if product.description %}<p>{{ product.description }}</p>{% endif %}
+                    <strong class="price">₹{{ product.price }}</strong>
+                    <div class="button-row">
+                        <a class="button button-secondary" href="{% url 'product_edit' restaurant.id product.id %}">
+                            Edit item
+                        </a>
+                        <form method="post" action="{% url 'product_delete' restaurant.id product.id %}">
+                            {% csrf_token %}
+                            <button class="button button-danger" type="submit">Delete</button>
+                        </form>
+                    </div>
+                </div>
+            </article>
+        {% empty %}
+            <div class="panel empty-feature-card">
+                <h2>Your menu is ready to be added</h2>
+                <p class="muted">Add your first item with its price and availability.</p>
+                <a class="button" href="{% url 'product_create' restaurant.id %}">Add menu item</a>
+            </div>
+        {% endfor %}
+    </section>
+</main>
+</body>
+</html>

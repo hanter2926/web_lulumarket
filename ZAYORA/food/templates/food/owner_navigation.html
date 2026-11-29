@@ -1,0 +1,12 @@
+<header class="owner-app-header">
+    <a class="public-brand" href="{% url 'owner_dashboard' %}" aria-label="Owner dashboard">
+        <span class="public-brand-mark" aria-hidden="true">Z</span>
+        <span>Zayaro <span class="owner-brand-label">Owner</span></span>
+    </a>
+    <nav class="owner-navigation" aria-label="Owner navigation">
+        <a href="{% url 'owner_dashboard' %}">Dashboard</a>
+        <a href="{% url 'restaurant_create' %}">Add restaurant</a>
+        <a href="{% url 'restaurant_list' %}">Customer site</a>
+    </nav>
+    <a class="cart-button" href="{% url 'owner_logout' %}">Sign out</a>
+</header>

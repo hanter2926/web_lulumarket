@@ -1,0 +1,59 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Order at your table by scanning its Zayaro QR code.">
+    <title>QR ordering | Zayaro</title>
+    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
+</head>
+<body>
+{% include "food/public_navigation.html" %}
+<main class="page-shell narrow-shell">
+    <header class="page-heading">
+        <p class="eyebrow">At your table</p>
+        <h1>QR ordering</h1>
+        <p class="muted">Open the restaurant menu directly from the QR code on your table.</p>
+    </header>
+
+    <section class="qr-guide-list" aria-label="How QR ordering works">
+        <article class="panel qr-guide-step">
+            <span class="step-number">01</span>
+            <div>
+                <h2>Scan the table QR</h2>
+                <p class="muted">
+                    Open your phone camera or Google Lens and point it at the
+                    QR code placed on your table. No app download is required.
+                </p>
+            </div>
+        </article>
+        <article class="panel qr-guide-step">
+            <span class="step-number">02</span>
+            <div>
+                <h2>Choose from that restaurant's menu</h2>
+                <p class="muted">
+                    The table link opens its restaurant menu. Check the table
+                    number before adding items to your cart.
+                </p>
+            </div>
+        </article>
+        <article class="panel qr-guide-step">
+            <span class="step-number">03</span>
+            <div>
+                <h2>Review and place your order</h2>
+                <p class="muted">
+                    Confirm your items and quantities in the cart. If the code
+                    does not open or shows the wrong table, ask restaurant staff.
+                </p>
+            </div>
+        </article>
+    </section>
+
+    <p class="message message-warning">
+        Use the printed QR link. Changing its address manually will not authorize
+        ordering from another table.
+    </p>
+</main>
+</body>
+</html>

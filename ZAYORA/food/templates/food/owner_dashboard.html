@@ -8,13 +8,14 @@
     <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
 </head>
 <body>
+{% include "food/owner_navigation.html" %}
 <main class="page-shell">
     <header class="page-header">
         <div>
             <p class="eyebrow">Owner workspace</p>
             <h1>Restaurant dashboard</h1>
         </div>
-        <a class="button button-secondary" href="{% url 'owner_logout' %}">Logout</a>
+        <a class="button" href="{% url 'restaurant_create' %}">Add restaurant</a>
     </header>
 
     {% for message in messages %}
@@ -37,7 +38,7 @@
     </section>
 
     <div class="page-actions">
-        <a class="button" href="{% url 'restaurant_create' %}">Create restaurant</a>
+        <p class="muted">Manage menus, tables, QR codes and orders for each location.</p>
     </div>
 
     <section class="restaurant-grid" aria-label="Your restaurants">

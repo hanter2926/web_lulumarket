@@ -1,13 +1,48 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Add restaurant | Zayaro</title>
+    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
+</head>
+<body>
+{% include "food/owner_navigation.html" %}
+<main class="page-shell narrow-shell">
+    <header class="page-heading">
+        <p class="eyebrow">Owner workspace</p>
+        <h1>Add a restaurant</h1>
+        <p class="muted">Add the location details guests will use to identify your restaurant.</p>
+    </header>
 
-<h2>Create Restaurant</h2>
+    {% for message in messages %}
+        <p class="message">{{ message }}</p>
+    {% endfor %}
 
-<form method="POST">
-    {% csrf_token %}
-
-    <input name="name" placeholder="Restaurant Name" required>
-    <textarea name="description" placeholder="Description"></textarea>
-    <textarea name="address" placeholder="Address" required></textarea>
-    <input name="phone" placeholder="Phone Number" required>
-
-    <button type="submit">Create Restaurant</button>
-</form>
+    <form class="panel auth-form" method="post">
+        {% csrf_token %}
+        <label>
+            Restaurant name
+            <input name="name" maxlength="200" autocomplete="organization" required>
+        </label>
+        <label>
+            Description
+            <textarea name="description" rows="4"></textarea>
+        </label>
+        <label>
+            Address
+            <textarea name="address" rows="3" autocomplete="street-address" required></textarea>
+        </label>
+        <label>
+            Phone number
+            <input name="phone" type="tel" maxlength="15" autocomplete="tel" required>
+        </label>
+        <div class="button-row">
+            <button type="submit">Save restaurant</button>
+            <a class="button button-secondary" href="{% url 'owner_dashboard' %}">Cancel</a>
+        </div>
+    </form>
+</main>
+</body>
+</html>

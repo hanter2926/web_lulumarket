@@ -1,0 +1,71 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Browse restaurants available on Zayaro.">
+    <title>Restaurants | Zayaro</title>
+    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
+</head>
+<body>
+{% include "food/public_navigation.html" %}
+<main class="page-shell">
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">Discover local dining</p>
+            <h1>Restaurants</h1>
+            <p class="muted">Explore restaurant menus and order at your table using its QR code.</p>
+        </div>
+    </header>
+
+    <form class="restaurant-search panel" method="get" role="search">
+        <label for="restaurant-search">Search by restaurant, description or address</label>
+        <input
+            id="restaurant-search"
+            type="search"
+            name="q"
+            maxlength="100"
+            value="{{ query }}"
+            placeholder="Try a restaurant name or location"
+        >
+        <div class="restaurant-search-actions">
+            <button type="submit">Search</button>
+            {% if query %}
+                <a class="button button-secondary" href="{% url 'restaurant_list' %}">Clear</a>
+            {% endif %}
+        </div>
+    </form>
+
+    <section class="restaurant-grid" aria-label="Restaurants">
+        {% for restaurant in restaurants %}
+            <article class="panel restaurant-card public-restaurant-card">
+                <div>
+                    <p class="eyebrow">Restaurant</p>
+                    <h2>
+                        <a href="{% url 'restaurant_detail' restaurant.id %}">
+                            {{ restaurant.name }}
+                        </a>
+                    </h2>
+                    {% if restaurant.description %}
+                        <p>{{ restaurant.description }}</p>
+                    {% endif %}
+                    <p class="muted">{{ restaurant.address }}</p>
+                </div>
+                <a class="button" href="{% url 'restaurant_detail' restaurant.id %}">
+                    View menu
+                </a>
+            </article>
+        {% empty %}
+            <p class="empty-state">
+                {% if query %}
+                    No restaurants matched &quot;{{ query }}&quot;.
+                {% else %}
+                    No restaurants are listed yet.
+                {% endif %}
+            </p>
+        {% endfor %}
+    </section>
+</main>
+</body>
+</html>

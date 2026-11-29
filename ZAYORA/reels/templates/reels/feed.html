@@ -14,13 +14,16 @@
 </head>
 <body>
     <header class="reels-header">
-        <a class="reels-brand" href="{% url 'home' %}">
+        <a class="reels-brand" href="{% url 'customer_home' %}">
             <span class="reels-brand-mark" aria-hidden="true">Z</span>
             <span>Zayaro</span>
         </a>
         <nav class="desktop-navigation" aria-label="Main navigation">
-            <a href="{% url 'home' %}">Home</a>
+            <a href="{% url 'customer_home' %}">Home</a>
+            <a href="{% url 'restaurant_list' %}">Restaurants</a>
             <a class="is-current" href="{% url 'reels_feed' %}" aria-current="page">Reels</a>
+            <a href="{% url 'offers' %}">Offers</a>
+            <a href="{% url 'account' %}">Account</a>
             <a href="{% url 'owner_login' %}">Owner login</a>
         </nav>
     </header>
@@ -59,17 +62,25 @@
     </main>
 
     <nav class="mobile-navigation" aria-label="Mobile navigation">
-        <a href="{% url 'home' %}">
+        <a href="{% url 'customer_home' %}">
             <span aria-hidden="true">&#8962;</span>
             <span>Home</span>
+        </a>
+        <a href="{% url 'restaurant_list' %}">
+            <span aria-hidden="true">&#127860;</span>
+            <span>Restaurants</span>
         </a>
         <a class="is-current" href="{% url 'reels_feed' %}" aria-current="page">
             <span aria-hidden="true">&#9654;</span>
             <span>Reels</span>
         </a>
-        <a href="{% url 'owner_login' %}">
+        <a href="{% url 'offers' %}">
+            <span aria-hidden="true">&#10022;</span>
+            <span>Offers</span>
+        </a>
+        <a href="{% url 'account' %}">
             <span aria-hidden="true">&#9679;</span>
-            <span>Owner</span>
+            <span>Account</span>
         </a>
     </nav>
 </body>
