@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -20,7 +21,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-6ne(@gxh_i7b8wk-=318$x#+e((q8zv+^re8iip=x5nndk%27x'
+SECRET_KEY = os.environ.get(
+    "DJANGO_SECRET_KEY",
+    'django-insecure-6ne(@gxh_i7b8wk-=318$x#+e((q8zv+^re8iip=x5nndk%27x',
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
@@ -40,8 +44,17 @@ INSTALLED_APPS = [
     'rest_framework',
     'oner',
     'food',
+    'reels.apps.ReelsConfig',
 
 ]
+
+META_GRAPH_API_VERSION = os.environ.get("META_GRAPH_API_VERSION", "v27.0").strip()
+META_INSTAGRAM_USER_ID = os.environ.get("META_INSTAGRAM_USER_ID", "").strip()
+META_INSTAGRAM_ACCESS_TOKEN = os.environ.get(
+    "META_INSTAGRAM_ACCESS_TOKEN", ""
+).strip()
+META_APP_ID = os.environ.get("META_APP_ID", "").strip()
+META_APP_SECRET = os.environ.get("META_APP_SECRET", "").strip()
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',

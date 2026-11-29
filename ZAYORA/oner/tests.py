@@ -9,3 +9,4 @@ class HomePageTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, reverse("owner_login"))
         self.assertContains(response, reverse("owner_register"))
+        self.assertContains(response, reverse("reels_feed"))

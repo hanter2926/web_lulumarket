@@ -1,0 +1,76 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+        name="description"
+        content="Explore public Instagram Reels available to Zayaro through Meta's official APIs."
+    >
+    <title>Reels | Zayaro</title>
+    <link rel="stylesheet" href="{% static 'reels/css/feed.css' %}">
+    <script src="{% static 'reels/js/feed.js' %}" defer></script>
+</head>
+<body>
+    <header class="reels-header">
+        <a class="reels-brand" href="{% url 'home' %}">
+            <span class="reels-brand-mark" aria-hidden="true">Z</span>
+            <span>Zayaro</span>
+        </a>
+        <nav class="desktop-navigation" aria-label="Main navigation">
+            <a href="{% url 'home' %}">Home</a>
+            <a class="is-current" href="{% url 'reels_feed' %}" aria-current="page">Reels</a>
+            <a href="{% url 'owner_login' %}">Owner login</a>
+        </nav>
+    </header>
+
+    <main
+        class="reels-app"
+        data-reels-app
+        data-feed-url="{% url 'reels_feed_api' %}"
+    >
+        <div class="feed-heading">
+            <div>
+                <p class="feed-eyebrow">Official Instagram embeds</p>
+                <h1>Reels</h1>
+            </div>
+            <p class="feed-disclaimer">
+                Public posts available through Meta's approved APIs only.
+            </p>
+        </div>
+
+        <p class="feed-status" data-feed-status role="status" aria-live="polite">
+            Loading Reels…
+        </p>
+
+        <section class="reels-viewport" data-reels-viewport aria-label="Instagram Reels feed">
+            <div class="feed-sentinel" data-feed-sentinel aria-hidden="true"></div>
+        </section>
+
+        <div class="feed-controls" aria-label="Feed controls">
+            <button type="button" data-previous-reel aria-label="Previous Reel" disabled>
+                <span aria-hidden="true">&uarr;</span>
+            </button>
+            <button type="button" data-next-reel aria-label="Next Reel" disabled>
+                <span aria-hidden="true">&darr;</span>
+            </button>
+        </div>
+    </main>
+
+    <nav class="mobile-navigation" aria-label="Mobile navigation">
+        <a href="{% url 'home' %}">
+            <span aria-hidden="true">&#8962;</span>
+            <span>Home</span>
+        </a>
+        <a class="is-current" href="{% url 'reels_feed' %}" aria-current="page">
+            <span aria-hidden="true">&#9654;</span>
+            <span>Reels</span>
+        </a>
+        <a href="{% url 'owner_login' %}">
+            <span aria-hidden="true">&#9679;</span>
+            <span>Owner</span>
+        </a>
+    </nav>
+</body>
+</html>
