@@ -1,12 +1,42 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ food.name }} · {{ food.restaurant.name }}</title>
+    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
+</head>
+<body>
+<main class="page-shell narrow-shell">
+    <article class="panel detail-card">
+        {% if food.image %}
+            <img class="detail-image" src="{{ food.image.url }}" alt="{{ food.name }}">
+        {% endif %}
+        <p class="eyebrow">{{ food.restaurant.name }}</p>
+        <h1>{{ food.name }}</h1>
+        <p>{{ food.description }}</p>
+        <strong class="price">₹{{ food.price }}</strong>
 
-<h1>{{ food.name }}</h1>
+        {% if ordering_enabled %}
+            <p class="table-context">Ordering for Table {{ table.table_number }}</p>
+            <form class="add-form" method="post" action="{% url 'add_to_cart' food.id %}">
+                {% csrf_token %}
+                <label>
+                    Quantity
+                    <input type="number" name="quantity" min="1" max="100" value="1" required>
+                </label>
+                <button class="button" type="submit">Add to cart</button>
+            </form>
+        {% else %}
+            <p class="muted">Scan a table QR code to place an order.</p>
+        {% endif %}
 
-{% if food.image %}
-<img src="{{ food.image.url }}" width="250">
-{% endif %}
-
-<p>{{ food.description }}</p>
-<h2>₹{{ food.price }}</h2>
-
-<a href="{% url 'add_to_cart' food.id %}">Add To Cart</a>
-<a href="{% url 'food_menu' food.restaurant.id %}">Back to Menu</a>
+        <a
+            class="button button-secondary"
+            href="{% if table %}{% url 'table_menu' table.qr_token %}{% else %}{% url 'food_menu' food.restaurant.qr_token %}{% endif %}"
+        >Back to menu</a>
+    </article>
+</main>
+</body>
+</html>

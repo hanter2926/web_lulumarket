@@ -35,9 +35,19 @@ urlpatterns = [
         name="restaurant_qr",
     ),
     path(
-        "food-menu/<int:restaurant_id>/",
-        views.food_menu,
+        "restaurant/<int:restaurant_id>/tables/<int:table_id>/qr/",
+        views.table_qr,
+        name="table_qr",
+    ),
+    path(
+        "food-menu/restaurant/<uuid:token>/",
+        views.restaurant_menu,
         name="food_menu",
+    ),
+    path(
+        "food-menu/table/<uuid:token>/",
+        views.table_menu,
+        name="table_menu",
     ),
     path(
         "food-detail/<int:food_id>/",
@@ -50,7 +60,23 @@ urlpatterns = [
         name="add_to_cart",
     ),
     path("cart/", views.food_cart, name="food_cart"),
+    path(
+        "cart/update/<int:food_id>/",
+        views.update_cart,
+        name="cart_update",
+    ),
+    path("cart/clear/", views.clear_cart, name="cart_clear"),
     path("place-order/", views.place_order, name="place_order"),
+    path(
+        "restaurant/<int:restaurant_id>/orders/updates/",
+        views.owner_order_updates,
+        name="owner_order_updates",
+    ),
+    path(
+        "restaurant/<int:restaurant_id>/orders/<int:order_id>/status/",
+        views.update_order_status,
+        name="update_order_status",
+    ),
     path(
         "restaurant/<int:restaurant_id>/orders/",
         views.owner_orders,

@@ -1,26 +1,82 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ restaurant.name }} tables</title>
+    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
+</head>
+<body>
+<main class="page-shell">
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">Restaurant management</p>
+            <h1>{{ restaurant.name }} tables</h1>
+        </div>
+        <a class="button button-secondary" href="{% url 'owner_dashboard' %}">
+            Dashboard
+        </a>
+    </header>
 
-<h2>{{ restaurant.name }} - Restaurant Tables</h2>
+    {% for message in messages %}
+        <p class="message">{{ message }}</p>
+    {% endfor %}
 
-<form method="POST">
-    {% csrf_token %}
+    <section class="panel">
+        <h2>Add a table</h2>
+        <form class="table-form" method="post">
+            {% csrf_token %}
+            <input type="hidden" name="restaurant_id" value="{{ restaurant.id }}">
+            <label>
+                Table number
+                <input type="number" name="table_number" min="1" required>
+            </label>
+            <label>
+                Capacity
+                <input type="number" name="capacity" min="1" value="4" required>
+            </label>
+            <button class="button" type="submit">Add table</button>
+        </form>
+    </section>
 
-    <input type="number" name="table_number"
-           placeholder="Table Number" min="1" required>
-
-    <input type="number" name="capacity"
-           placeholder="Capacity" min="1" value="4" required>
-
-    <button type="submit">Add Table</button>
-</form>
-
-<hr>
-
-{% for table in tables %}
-    <p>
-        Table {{ table.table_number }}
-        - Capacity: {{ table.capacity }}
-        - Available: {{ table.is_available }}
-    </p>
-{% empty %}
-    <p>No tables available.</p>
-{% endfor %}
+    <section class="table-grid" aria-label="Restaurant tables">
+        {% for table in tables %}
+            <article class="panel table-card">
+                <div>
+                    <p class="eyebrow">QR-{{ table.id }}</p>
+                    <h2>Table {{ table.table_number }}</h2>
+                    <p>Capacity: {{ table.capacity }}</p>
+                    <p>
+                        Ordering:
+                        {% if table.is_available %}Available{% else %}Unavailable{% endif %}
+                    </p>
+                </div>
+                <img
+                    class="qr-preview"
+                    src="{% url 'table_qr' restaurant.id table.id %}"
+                    alt="QR code for {{ restaurant.name }}, table {{ table.table_number }}"
+                    width="180"
+                    height="180"
+                >
+                <div class="button-row">
+                    <a
+                        class="button"
+                        href="{% url 'table_qr' restaurant.id table.id %}?download=1"
+                        download
+                    >Download QR</a>
+                    <a
+                        class="button button-secondary"
+                        href="{% url 'table_qr' restaurant.id table.id %}"
+                        target="_blank"
+                        rel="noopener"
+                    >Print QR</a>
+                </div>
+            </article>
+        {% empty %}
+            <p class="empty-state">No tables yet. Add the first table above.</p>
+        {% endfor %}
+    </section>
+</main>
+</body>
+</html>

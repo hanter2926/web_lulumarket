@@ -1,3 +1,4 @@
+import uuid
 from decimal import Decimal
 from io import BytesIO
 
@@ -6,10 +7,12 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.db import transaction
-from django.http import HttpResponse
+from django.db import IntegrityError, transaction
+from django.db.models import Max
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_POST
+from django.urls import reverse
+from django.views.decorators.http import require_GET, require_POST
 
 from .models import Food, Order, OrderItem, Restaurant, RestaurantTable
 
@@ -18,7 +21,6 @@ from .models import Food, Order, OrderItem, Restaurant, RestaurantTable
 
 @login_required
 def table_list(request):
-
     restaurant = get_object_or_404(
         Restaurant,
         id=request.GET.get("restaurant_id"),
@@ -26,15 +28,30 @@ def table_list(request):
     )
 
     if request.method == "POST":
+        try:
+            table_number = int(request.POST.get("table_number", ""))
+            capacity = int(request.POST.get("capacity", "4"))
+        except (TypeError, ValueError):
+            messages.error(request, "Enter a valid table number and capacity")
+            return redirect(
+                f"{reverse('table_list')}?restaurant_id={restaurant.id}"
+            )
 
-        RestaurantTable.objects.create(
-            restaurant=restaurant,
-            table_number=request.POST.get("table_number"),
-            capacity=request.POST.get("capacity", 4)
-        )
+        if table_number < 1 or capacity < 1:
+            messages.error(request, "Table number and capacity must be positive")
+        else:
+            _, created = RestaurantTable.objects.get_or_create(
+                restaurant=restaurant,
+                table_number=table_number,
+                defaults={"capacity": capacity},
+            )
+            if created:
+                messages.success(request, "Table added")
+            else:
+                messages.error(request, "That table number already exists")
 
         return redirect(
-            f"/table-list/?restaurant_id={restaurant.id}"
+            f"{reverse('table_list')}?restaurant_id={restaurant.id}"
         )
 
     tables = RestaurantTable.objects.filter(
@@ -227,184 +244,453 @@ def product_delete(request, restaurant_id, product_id):
 
 
 # QR CODE GENERATION
+def _qr_image_response(url, filename=None):
+    qr = qrcode.make(url)
+    buffer = BytesIO()
+    qr.save(buffer, format="PNG")
+    response = HttpResponse(buffer.getvalue(), content_type="image/png")
+    if filename:
+        response["Content-Disposition"] = (
+            f'attachment; filename="{filename}"'
+        )
+    return response
+
+
 @login_required
 def restaurant_qr(request, restaurant_id):
     restaurant = get_object_or_404(
         Restaurant, id=restaurant_id, owner=request.user
     )
-
     menu_url = request.build_absolute_uri(
-        f"/food-menu/{restaurant.id}/"
+        reverse("food_menu", kwargs={"token": restaurant.qr_token})
+    )
+    return _qr_image_response(
+        menu_url,
+        f"restaurant-{restaurant.id}-qr.png"
+        if request.GET.get("download") == "1"
+        else None,
     )
 
-    qr = qrcode.make(menu_url)
 
-    buffer = BytesIO()
-    qr.save(buffer, format="PNG")
-    buffer.seek(0)
-
-    return HttpResponse(
-        buffer.getvalue(),
-        content_type="image/png"
+@login_required
+def table_qr(request, restaurant_id, table_id):
+    table = get_object_or_404(
+        RestaurantTable.objects.select_related("restaurant"),
+        id=table_id,
+        restaurant_id=restaurant_id,
+        restaurant__owner=request.user,
     )
+    menu_url = request.build_absolute_uri(
+        reverse("table_menu", kwargs={"token": table.qr_token})
+    )
+    return _qr_image_response(
+        menu_url,
+        f"restaurant-{restaurant_id}-table-{table.table_number}-qr.png"
+        if request.GET.get("download") == "1"
+        else None,
+    )
+
+
+def _set_qr_context(request, kind, token):
+    request.session["qr_context"] = {
+        "kind": kind,
+        "token": str(token),
+    }
+
+
+def _get_qr_context(request):
+    saved_context = request.session.get("qr_context")
+    if not isinstance(saved_context, dict):
+        return None
+
+    try:
+        token = uuid.UUID(str(saved_context["token"]))
+    except (KeyError, TypeError, ValueError):
+        return None
+
+    if saved_context.get("kind") == "table":
+        table = RestaurantTable.objects.select_related("restaurant").filter(
+            qr_token=token,
+            is_available=True,
+        ).first()
+        if table is None:
+            return None
+        return {
+            "restaurant": table.restaurant,
+            "table": table,
+            "ordering_enabled": True,
+        }
+
+    if saved_context.get("kind") == "restaurant":
+        restaurant = Restaurant.objects.filter(qr_token=token).first()
+        if restaurant is None:
+            return None
+        return {
+            "restaurant": restaurant,
+            "table": None,
+            "ordering_enabled": False,
+        }
+
+    return None
+
+
+def _render_food_menu(request, restaurant, table=None):
+    foods = Food.objects.filter(
+        restaurant=restaurant,
+        is_available=True,
+    )
+    return render(request, "food/food_menu.html", {
+        "restaurant": restaurant,
+        "table": table,
+        "foods": foods,
+        "ordering_enabled": table is not None,
+    })
 
 
 # CUSTOMER MENU
-def food_menu(request, restaurant_id):
-    restaurant = get_object_or_404(
-        Restaurant, id=restaurant_id
-    )
+def restaurant_menu(request, token):
+    restaurant = get_object_or_404(Restaurant, qr_token=token)
+    _set_qr_context(request, "restaurant", token)
+    return _render_food_menu(request, restaurant)
 
-    foods = Food.objects.filter(
-        restaurant=restaurant,
-        is_available=True
-    )
 
-    return render(request, "food/food_menu.html", {
-        "restaurant": restaurant,
-        "foods": foods
-    })
+def table_menu(request, token):
+    table = get_object_or_404(
+        RestaurantTable.objects.select_related("restaurant"),
+        qr_token=token,
+        is_available=True,
+    )
+    _set_qr_context(request, "table", token)
+    return _render_food_menu(request, table.restaurant, table)
 
 
 # CUSTOMER FOOD DETAILS
 def food_detail(request, food_id):
+    qr_context = _get_qr_context(request)
+    if qr_context is None:
+        return HttpResponse(
+            "Scan a restaurant QR code to view the menu.",
+            status=404,
+        )
+
     food = get_object_or_404(
-        Food, id=food_id,
-        is_available=True
+        Food,
+        id=food_id,
+        restaurant=qr_context["restaurant"],
+        is_available=True,
     )
 
     return render(request, "food/food_detail.html", {
-        "food": food
+        "food": food,
+        "table": qr_context["table"],
+        "ordering_enabled": qr_context["ordering_enabled"],
     })
 
 
-# ADD TO CART
+# CART
+@require_POST
 def add_to_cart(request, food_id):
+    qr_context = _get_qr_context(request)
+    if qr_context is None or not qr_context["ordering_enabled"]:
+        messages.error(request, "Scan a table QR code before adding items")
+        return redirect("food_cart")
+
     food = get_object_or_404(
-        Food, id=food_id, is_available=True
+        Food,
+        id=food_id,
+        restaurant=qr_context["restaurant"],
+        is_available=True,
     )
+    try:
+        quantity = int(request.POST.get("quantity", "1"))
+    except (TypeError, ValueError):
+        messages.error(request, "Enter a valid quantity")
+        return redirect("food_cart")
+
+    if quantity < 1 or quantity > 100:
+        messages.error(request, "Quantity must be between 1 and 100")
+        return redirect("food_cart")
 
     cart = request.session.get("cart", {})
+    if not isinstance(cart, dict):
+        messages.error(request, "Your cart is invalid. Clear it to continue.")
+        return redirect("food_cart")
 
-    # One restaurant per cart
-    if cart and str(food.restaurant_id) != str(
-        request.session.get("cart_restaurant")
+    if cart and (
+        str(request.session.get("cart_restaurant_id")) !=
+        str(qr_context["restaurant"].id)
+        or str(request.session.get("cart_table_id")) !=
+        str(qr_context["table"].id)
     ):
-        messages.error(request, "Clear cart before ordering from another restaurant")
+        messages.error(
+            request,
+            "Your cart belongs to another table. Clear it before ordering here.",
+        )
         return redirect("food_cart")
 
     key = str(food.id)
-    cart[key] = int(cart.get(key, 0)) + 1
+    try:
+        new_quantity = int(cart.get(key, 0)) + quantity
+    except (TypeError, ValueError):
+        messages.error(request, "Your cart quantity is invalid")
+        return redirect("food_cart")
 
+    if new_quantity > 100:
+        messages.error(request, "A product quantity cannot exceed 100")
+        return redirect("food_cart")
+
+    cart[key] = new_quantity
     request.session["cart"] = cart
-    request.session["cart_restaurant"] = food.restaurant_id
-
+    request.session["cart_restaurant_id"] = qr_context["restaurant"].id
+    request.session["cart_table_id"] = qr_context["table"].id
+    request.session.pop("order_idempotency_key", None)
     return redirect("food_cart")
 
 
-# CART
 def food_cart(request):
     cart = request.session.get("cart", {})
     cart_items = []
     total = Decimal("0.00")
+    unavailable_count = 0
 
-    for food_id, quantity in cart.items():
-        food = Food.objects.filter(
-            id=food_id,
-            is_available=True
-        ).first()
+    if not isinstance(cart, dict):
+        messages.error(request, "Your cart is invalid. Clear it to continue.")
+        cart = {}
+    else:
+        valid_ids = []
+        quantities = {}
+        for food_id, raw_quantity in cart.items():
+            try:
+                parsed_id = int(food_id)
+                quantity = int(raw_quantity)
+            except (TypeError, ValueError):
+                unavailable_count += 1
+                continue
+            if parsed_id < 1 or quantity < 1 or quantity > 100:
+                unavailable_count += 1
+                continue
+            valid_ids.append(parsed_id)
+            quantities[str(parsed_id)] = quantity
 
-        if not food:
-            continue
+        foods = Food.objects.filter(
+            id__in=valid_ids,
+            is_available=True,
+        )
+        foods_by_id = {str(food.id): food for food in foods}
+        for food_id, quantity in quantities.items():
+            food = foods_by_id.get(food_id)
+            if food is None:
+                unavailable_count += 1
+                continue
+            subtotal = food.price * quantity
+            total += subtotal
+            cart_items.append({
+                "food": food,
+                "quantity": quantity,
+                "subtotal": subtotal,
+            })
 
-        quantity = int(quantity)
-        subtotal = food.price * quantity
-        total += subtotal
-
-        cart_items.append({
-            "food": food,
-            "quantity": quantity,
-            "subtotal": subtotal
-        })
+    qr_context = _get_qr_context(request)
+    order_allowed = (
+        qr_context is not None
+        and qr_context["ordering_enabled"]
+        and str(request.session.get("cart_restaurant_id")) ==
+        str(qr_context["restaurant"].id)
+        and str(request.session.get("cart_table_id")) ==
+        str(qr_context["table"].id)
+        and unavailable_count == 0
+    )
+    idempotency_key = ""
+    if cart_items and order_allowed:
+        idempotency_key = request.session.get("order_idempotency_key", "")
+        try:
+            uuid.UUID(str(idempotency_key))
+        except (TypeError, ValueError):
+            idempotency_key = str(uuid.uuid4())
+            request.session["order_idempotency_key"] = idempotency_key
 
     return render(request, "food/food_cart.html", {
         "cart_items": cart_items,
-        "total": total
+        "total": total,
+        "unavailable_count": unavailable_count,
+        "order_allowed": order_allowed,
+        "idempotency_key": idempotency_key,
+        "table": qr_context["table"] if qr_context else None,
     })
+
+
+@require_POST
+def update_cart(request, food_id):
+    cart = request.session.get("cart", {})
+    if not isinstance(cart, dict) or str(food_id) not in cart:
+        messages.error(request, "That item is not in your cart")
+        return redirect("food_cart")
+
+    action = request.POST.get("action")
+    if action == "remove":
+        cart.pop(str(food_id), None)
+    elif action == "set":
+        try:
+            quantity = int(request.POST.get("quantity", ""))
+        except (TypeError, ValueError):
+            messages.error(request, "Enter a valid quantity")
+            return redirect("food_cart")
+        if quantity < 1 or quantity > 100:
+            messages.error(request, "Quantity must be between 1 and 100")
+            return redirect("food_cart")
+        cart[str(food_id)] = quantity
+    else:
+        messages.error(request, "Invalid cart action")
+        return redirect("food_cart")
+
+    request.session["cart"] = cart
+    request.session.pop("order_idempotency_key", None)
+    return redirect("food_cart")
+
+
+@require_POST
+def clear_cart(request):
+    request.session["cart"] = {}
+    request.session.pop("cart_restaurant_id", None)
+    request.session.pop("cart_table_id", None)
+    request.session.pop("order_idempotency_key", None)
+    messages.success(request, "Cart cleared")
+    return redirect("food_cart")
 
 
 # PLACE ORDER
 @require_POST
 def place_order(request):
-    cart = request.session.get("cart", {})
+    qr_context = _get_qr_context(request)
+    if qr_context is None or not qr_context["ordering_enabled"]:
+        messages.error(request, "Scan a valid table QR code to place an order")
+        return redirect("food_cart")
 
-    if not cart:
+    try:
+        idempotency_key = uuid.UUID(request.POST.get("idempotency_key", ""))
+    except (TypeError, ValueError):
+        messages.error(request, "Order form expired. Review your cart and retry.")
+        return redirect("food_cart")
+
+    submitted_key = str(idempotency_key)
+    active_key = request.session.get("order_idempotency_key")
+    last_key = request.session.get("last_order_idempotency_key")
+    existing_order = Order.objects.filter(
+        idempotency_key=idempotency_key,
+        table=qr_context["table"],
+    ).first()
+
+    if existing_order is not None and submitted_key in (active_key, last_key):
+        return render(request, "food/order_success.html", {
+            "order": existing_order,
+        })
+
+    if submitted_key != active_key:
+        messages.error(request, "Order form expired. Review your cart and retry.")
+        return redirect("food_cart")
+
+    cart = request.session.get("cart", {})
+    if not isinstance(cart, dict) or not cart:
         messages.error(request, "Cart is empty")
+        return redirect("food_cart")
+
+    if (
+        str(request.session.get("cart_restaurant_id")) !=
+        str(qr_context["restaurant"].id)
+        or str(request.session.get("cart_table_id")) !=
+        str(qr_context["table"].id)
+    ):
+        messages.error(request, "Cart does not match the scanned table")
         return redirect("food_cart")
 
     name = request.POST.get("customer_name", "").strip()
     phone = request.POST.get("customer_phone", "").strip()
-
     if not name or not phone:
         messages.error(request, "Name and phone required")
         return redirect("food_cart")
 
-    with transaction.atomic():
-        food_ids = [int(i) for i in cart]
-
-        foods = list(
-            Food.objects.select_for_update().filter(
-                id__in=food_ids,
-                is_available=True
-            ).select_related("restaurant")
-        )
-
-        if len(foods) != len(cart):
-            messages.error(request, "Some products are unavailable")
+    quantities = {}
+    for raw_food_id, raw_quantity in cart.items():
+        try:
+            food_id = int(raw_food_id)
+            quantity = int(raw_quantity)
+        except (TypeError, ValueError):
+            messages.error(request, "Cart contains invalid item data")
             return redirect("food_cart")
-
-        restaurant_ids = {f.restaurant_id for f in foods}
-
-        if len(restaurant_ids) != 1:
-            messages.error(request, "Invalid cart")
+        if food_id < 1 or quantity < 1 or quantity > 100:
+            messages.error(request, "Cart contains an invalid quantity")
             return redirect("food_cart")
+        if str(food_id) in quantities:
+            messages.error(request, "Cart contains duplicate product entries")
+            return redirect("food_cart")
+        quantities[str(food_id)] = quantity
 
-        restaurant = foods[0].restaurant
-
-        order = Order.objects.create(
-            restaurant=restaurant,
-            customer=request.user if request.user.is_authenticated else None,
-            customer_name=name,
-            customer_phone=phone
-        )
-
-        total = Decimal("0.00")
-
-        for food in foods:
-            quantity = int(cart[str(food.id)])
-
-            if quantity < 1 or quantity > 100:
-                messages.error(request, "Invalid quantity")
+    food_ids = [int(food_id) for food_id in quantities]
+    try:
+        with transaction.atomic():
+            table = get_object_or_404(
+                RestaurantTable.objects.select_for_update().select_related(
+                    "restaurant"
+                ),
+                id=qr_context["table"].id,
+                qr_token=qr_context["table"].qr_token,
+                is_available=True,
+            )
+            foods = list(
+                Food.objects.select_for_update().filter(
+                    id__in=food_ids,
+                    restaurant=table.restaurant,
+                    is_available=True,
+                ).order_by("id")
+            )
+            if len(foods) != len(quantities):
+                messages.error(
+                    request,
+                    "Some products are unavailable or belong to another restaurant",
+                )
                 return redirect("food_cart")
 
-            subtotal = food.price * quantity
-            total += subtotal
-
-            OrderItem.objects.create(
-                order=order,
-                food=food,
-                quantity=quantity,
-                price=food.price
+            total = sum(
+                (food.price * quantities[str(food.id)] for food in foods),
+                Decimal("0.00"),
             )
-
-        order.total_amount = total
-        order.save(update_fields=["total_amount"])
+            order = Order.objects.create(
+                restaurant=table.restaurant,
+                table=table,
+                customer=(
+                    request.user
+                    if request.user.is_authenticated
+                    else None
+                ),
+                customer_name=name,
+                customer_phone=phone,
+                total_amount=total,
+                idempotency_key=idempotency_key,
+            )
+            OrderItem.objects.bulk_create([
+                OrderItem(
+                    order=order,
+                    food=food,
+                    quantity=quantities[str(food.id)],
+                    price=food.price,
+                )
+                for food in foods
+            ])
+    except IntegrityError:
+        order = Order.objects.filter(
+            idempotency_key=idempotency_key,
+            table=qr_context["table"],
+        ).first()
+        if order is None:
+            raise
 
     request.session["cart"] = {}
-    request.session.pop("cart_restaurant", None)
-
+    request.session.pop("cart_restaurant_id", None)
+    request.session.pop("cart_table_id", None)
+    request.session.pop("order_idempotency_key", None)
+    request.session["last_order_idempotency_key"] = submitted_key
     return render(request, "food/order_success.html", {
-        "order": order
+        "order": order,
     })
 
 
@@ -414,12 +700,91 @@ def owner_orders(request, restaurant_id):
     restaurant = get_object_or_404(
         Restaurant, id=restaurant_id, owner=request.user
     )
-
     orders = Order.objects.filter(
         restaurant=restaurant
+    ).select_related("table").prefetch_related(
+        "items__food"
     ).order_by("-created_at")
+    latest_order_id = Order.objects.filter(
+        restaurant=restaurant
+    ).aggregate(latest_id=Max("id"))["latest_id"] or 0
 
     return render(request, "food/owner_orders.html", {
         "restaurant": restaurant,
-        "orders": orders
+        "orders": orders,
+        "latest_order_id": latest_order_id,
     })
+
+
+@login_required
+@require_POST
+def update_order_status(request, restaurant_id, order_id):
+    restaurant = get_object_or_404(
+        Restaurant, id=restaurant_id, owner=request.user
+    )
+    order = get_object_or_404(
+        Order, id=order_id, restaurant=restaurant
+    )
+    valid_transitions = {
+        "PENDING": {"CONFIRMED", "CANCELLED"},
+        "CONFIRMED": {"PREPARING", "CANCELLED"},
+        "PREPARING": {"COMPLETED", "CANCELLED"},
+    }
+    new_status = request.POST.get("status")
+    if new_status not in valid_transitions.get(order.status, set()):
+        messages.error(request, "That order status transition is not allowed")
+    else:
+        order.status = new_status
+        order.save(update_fields=["status"])
+        messages.success(request, "Order status updated")
+    return redirect("owner_orders", restaurant_id=restaurant.id)
+
+
+@login_required
+@require_GET
+def owner_order_updates(request, restaurant_id):
+    restaurant = get_object_or_404(
+        Restaurant, id=restaurant_id, owner=request.user
+    )
+    try:
+        since_id = int(request.GET.get("since", "0"))
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Invalid order cursor"}, status=400)
+    if since_id < 0:
+        return JsonResponse({"error": "Invalid order cursor"}, status=400)
+
+    orders = Order.objects.filter(
+        restaurant=restaurant,
+        id__gt=since_id,
+    ).select_related("table").prefetch_related(
+        "items__food"
+    ).order_by("id")[:50]
+
+    new_orders = []
+    latest_id = since_id
+    for order in orders:
+        latest_id = order.id
+        new_orders.append({
+            "id": order.id,
+            "table_number": (
+                order.table.table_number if order.table_id else None
+            ),
+            "qr_serial": (
+                f"QR-{order.table_id}" if order.table_id else None
+            ),
+            "total_amount": str(order.total_amount),
+            "items": [
+                {
+                    "name": item.food.name,
+                    "quantity": item.quantity,
+                }
+                for item in order.items.all()
+            ],
+        })
+
+    response = JsonResponse({
+        "orders": new_orders,
+        "latest_id": latest_id,
+    })
+    response["Cache-Control"] = "no-store"
+    return response

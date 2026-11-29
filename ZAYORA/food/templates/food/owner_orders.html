@@ -1,17 +1,113 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ restaurant.name }} orders</title>
+    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
+    <script src="{% static 'food/js/order-notifications.js' %}" defer></script>
+</head>
+<body>
+<main class="page-shell">
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">Live order desk</p>
+            <h1>{{ restaurant.name }} orders</h1>
+        </div>
+        <a class="button button-secondary" href="{% url 'owner_dashboard' %}">
+            Dashboard
+        </a>
+    </header>
 
-<h1>{{ restaurant.name }} - Customer Orders</h1>
-
-{% for order in orders %}
-    <hr>
-    <h3>Order #{{ order.id }}</h3>
-    <p>Customer: {{ order.customer_name }}</p>
-    <p>Phone: {{ order.customer_phone }}</p>
-    <p>Total: ₹{{ order.total_amount }}</p>
-    <p>Status: {{ order.get_status_display }}</p>
-
-    {% for item in order.items.all %}
-        <p>{{ item.food.name }} × {{ item.quantity }}</p>
+    {% for message in messages %}
+        <p class="message">{{ message }}</p>
     {% endfor %}
-{% empty %}
-    <p>No Orders Found</p>
-{% endfor %}
+
+    <div
+        id="order-notifications"
+        data-updates-url="{% url 'owner_order_updates' restaurant.id %}"
+        data-since-id="{{ latest_order_id }}"
+        aria-live="polite"
+    ></div>
+    <div id="order-notification-list" class="notification-list" aria-live="polite"></div>
+
+    <section class="orders-list" aria-label="Orders">
+        {% for order in orders %}
+            <article class="panel order-card">
+                <header class="order-header">
+                    <div>
+                        <p class="eyebrow">Order #{{ order.id }}</p>
+                        <h2>
+                            {% if order.table %}
+                                Table {{ order.table.table_number }}
+                                <span class="muted">· QR-{{ order.table.id }}</span>
+                            {% else %}
+                                Table not linked (legacy order)
+                            {% endif %}
+                        </h2>
+                    </div>
+                    <span class="status-badge status-{{ order.status|lower }}">
+                        {% if order.status == "PENDING" %}New
+                        {% elif order.status == "CONFIRMED" %}Accepted
+                        {% elif order.status == "PREPARING" %}Preparing
+                        {% elif order.status == "COMPLETED" %}Served
+                        {% else %}{{ order.get_status_display }}{% endif %}
+                    </span>
+                </header>
+
+                <p>Customer: {{ order.customer_name }} · {{ order.customer_phone }}</p>
+                <ul class="order-items">
+                    {% for item in order.items.all %}
+                        <li>
+                            {{ item.food.name }} × {{ item.quantity }}
+                            <span>₹{{ item.price }} each</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+                <p class="order-total">Total: ₹{{ order.total_amount }}</p>
+
+                <div class="button-row">
+                    {% if order.status == "PENDING" %}
+                        <form method="post" action="{% url 'update_order_status' restaurant.id order.id %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="status" value="CONFIRMED">
+                            <button class="button" type="submit">Accept order</button>
+                        </form>
+                        <form method="post" action="{% url 'update_order_status' restaurant.id order.id %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="status" value="CANCELLED">
+                            <button class="button button-danger" type="submit">Cancel</button>
+                        </form>
+                    {% elif order.status == "CONFIRMED" %}
+                        <form method="post" action="{% url 'update_order_status' restaurant.id order.id %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="status" value="PREPARING">
+                            <button class="button" type="submit">Start preparing</button>
+                        </form>
+                        <form method="post" action="{% url 'update_order_status' restaurant.id order.id %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="status" value="CANCELLED">
+                            <button class="button button-danger" type="submit">Cancel</button>
+                        </form>
+                    {% elif order.status == "PREPARING" %}
+                        <form method="post" action="{% url 'update_order_status' restaurant.id order.id %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="status" value="COMPLETED">
+                            <button class="button" type="submit">Mark served</button>
+                        </form>
+                        <form method="post" action="{% url 'update_order_status' restaurant.id order.id %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="status" value="CANCELLED">
+                            <button class="button button-danger" type="submit">Cancel</button>
+                        </form>
+                    {% endif %}
+                </div>
+            </article>
+        {% empty %}
+            <p class="empty-state">No orders yet. New orders will appear here.</p>
+        {% endfor %}
+    </section>
+</main>
+</body>
+</html>

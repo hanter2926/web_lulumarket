@@ -1,6 +1,12 @@
-from django.template.loader import render_to_string
-from django.test import SimpleTestCase
+import uuid
 
+from decimal import Decimal
+from django.contrib.auth.models import User
+from django.template.loader import render_to_string
+from django.test import SimpleTestCase, TestCase
+from django.urls import reverse
+
+from .models import Food, Order, OrderItem, Restaurant, RestaurantTable
 from .urls import urlpatterns
 
 
@@ -26,3 +32,291 @@ class ProjectStructureTests(SimpleTestCase):
         self.assertEqual(content.count('name="email"'), 1)
         self.assertEqual(content.count('name="password"'), 1)
         self.assertEqual(content.count("<form"), 1)
+
+
+class TableQrOrderingTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            username="restaurant-owner",
+            password="test-password",
+        )
+        self.other_owner = User.objects.create_user(
+            username="other-owner",
+            password="test-password",
+        )
+        self.restaurant = Restaurant.objects.create(
+            owner=self.owner,
+            name="Green Table",
+            address="1 Main Street",
+            phone="1234567890",
+        )
+        self.other_restaurant = Restaurant.objects.create(
+            owner=self.other_owner,
+            name="Blue Table",
+            address="2 Main Street",
+            phone="0987654321",
+        )
+        self.table = RestaurantTable.objects.create(
+            restaurant=self.restaurant,
+            table_number=7,
+        )
+        self.food = Food.objects.create(
+            restaurant=self.restaurant,
+            name="Soup",
+            price=Decimal("5.50"),
+        )
+        self.other_food = Food.objects.create(
+            restaurant=self.other_restaurant,
+            name="Other soup",
+            price=Decimal("9.00"),
+        )
+
+    def test_table_qr_is_owner_only_and_downloadable(self):
+        self.client.login(username="restaurant-owner", password="test-password")
+        response = self.client.get(
+            reverse(
+                "table_qr",
+                kwargs={
+                    "restaurant_id": self.restaurant.id,
+                    "table_id": self.table.id,
+                },
+            ) + "?download=1"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "image/png")
+        self.assertIn("attachment;", response["Content-Disposition"])
+
+        self.client.logout()
+        self.client.login(username="other-owner", password="test-password")
+        response = self.client.get(
+            reverse(
+                "table_qr",
+                kwargs={
+                    "restaurant_id": self.restaurant.id,
+                    "table_id": self.table.id,
+                },
+            )
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_qr_tokens_resolve_only_their_table_and_legacy_id_route_is_gone(self):
+        response = self.client.get(
+            reverse("table_menu", kwargs={"token": self.table.qr_token})
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Ordering for Table 7")
+        self.assertContains(response, "Soup")
+        self.assertNotContains(response, "Other soup")
+        self.assertEqual(
+            self.client.get(
+                reverse("food_detail", kwargs={"food_id": self.other_food.id})
+            ).status_code,
+            404,
+        )
+
+        response = self.client.get(
+            reverse("table_menu", kwargs={"token": uuid.uuid4()})
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(self.client.get("/food-menu/1/").status_code, 404)
+
+    def test_restaurant_qr_is_menu_only(self):
+        self.client.get(
+            reverse("food_menu", kwargs={"token": self.restaurant.qr_token})
+        )
+        response = self.client.post(
+            reverse("add_to_cart", kwargs={"food_id": self.food.id}),
+            {"quantity": 1},
+        )
+
+        self.assertRedirects(response, reverse("food_cart"))
+        self.assertEqual(self.client.session.get("cart", {}), {})
+
+    def test_guest_order_uses_current_database_price_and_duplicate_post_is_safe(self):
+        self.client.get(
+            reverse("table_menu", kwargs={"token": self.table.qr_token})
+        )
+        self.client.post(
+            reverse("add_to_cart", kwargs={"food_id": self.food.id}),
+            {"quantity": 2},
+        )
+        cart_response = self.client.get(reverse("food_cart"))
+        idempotency_key = cart_response.context["idempotency_key"]
+
+        self.food.price = Decimal("6.25")
+        self.food.save(update_fields=["price"])
+        order_data = {
+            "customer_name": "Guest",
+            "customer_phone": "1234567890",
+            "idempotency_key": idempotency_key,
+        }
+        response = self.client.post(reverse("place_order"), order_data)
+
+        self.assertEqual(response.status_code, 200)
+        order = Order.objects.get()
+        self.assertEqual(order.table, self.table)
+        self.assertEqual(order.restaurant, self.restaurant)
+        self.assertEqual(order.total_amount, Decimal("12.50"))
+        self.assertEqual(order.items.get().price, Decimal("6.25"))
+
+        duplicate_response = self.client.post(
+            reverse("place_order"),
+            order_data,
+        )
+        self.assertEqual(duplicate_response.status_code, 200)
+        self.assertEqual(Order.objects.count(), 1)
+
+    def test_invalid_quantity_does_not_create_order(self):
+        self.client.get(
+            reverse("table_menu", kwargs={"token": self.table.qr_token})
+        )
+        session = self.client.session
+        session["cart"] = {str(self.food.id): 101}
+        session["cart_restaurant_id"] = self.restaurant.id
+        session["cart_table_id"] = self.table.id
+        session["order_idempotency_key"] = str(uuid.uuid4())
+        session.save()
+
+        response = self.client.post(
+            reverse("place_order"),
+            {
+                "customer_name": "Guest",
+                "customer_phone": "1234567890",
+                "idempotency_key": self.client.session[
+                    "order_idempotency_key"
+                ],
+            },
+        )
+
+        self.assertRedirects(response, reverse("food_cart"))
+        self.assertEqual(Order.objects.count(), 0)
+        self.assertEqual(OrderItem.objects.count(), 0)
+
+    def test_cart_cannot_submit_another_restaurants_food(self):
+        self.client.get(
+            reverse("table_menu", kwargs={"token": self.table.qr_token})
+        )
+        session = self.client.session
+        session["cart"] = {str(self.other_food.id): 1}
+        session["cart_restaurant_id"] = self.restaurant.id
+        session["cart_table_id"] = self.table.id
+        session["order_idempotency_key"] = str(uuid.uuid4())
+        session.save()
+
+        response = self.client.post(
+            reverse("place_order"),
+            {
+                "customer_name": "Guest",
+                "customer_phone": "1234567890",
+                "idempotency_key": self.client.session[
+                    "order_idempotency_key"
+                ],
+            },
+        )
+
+        self.assertRedirects(response, reverse("food_cart"))
+        self.assertEqual(Order.objects.count(), 0)
+        self.assertEqual(OrderItem.objects.count(), 0)
+
+    def test_unavailable_table_rejects_order_submission(self):
+        self.client.get(
+            reverse("table_menu", kwargs={"token": self.table.qr_token})
+        )
+        session = self.client.session
+        idempotency_key = str(uuid.uuid4())
+        session["cart"] = {str(self.food.id): 1}
+        session["cart_restaurant_id"] = self.restaurant.id
+        session["cart_table_id"] = self.table.id
+        session["order_idempotency_key"] = idempotency_key
+        session.save()
+
+        self.table.is_available = False
+        self.table.save(update_fields=["is_available"])
+        response = self.client.post(
+            reverse("place_order"),
+            {
+                "customer_name": "Guest",
+                "customer_phone": "1234567890",
+                "idempotency_key": idempotency_key,
+            },
+        )
+
+        self.assertRedirects(response, reverse("food_cart"))
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_owner_status_updates_and_polling_are_scoped(self):
+        own_order = Order.objects.create(
+            restaurant=self.restaurant,
+            table=self.table,
+            customer_name="Guest",
+            customer_phone="1234567890",
+            total_amount=self.food.price,
+            idempotency_key=uuid.uuid4(),
+        )
+        OrderItem.objects.create(
+            order=own_order,
+            food=self.food,
+            quantity=1,
+            price=self.food.price,
+        )
+        other_order = Order.objects.create(
+            restaurant=self.other_restaurant,
+            customer_name="Other guest",
+            customer_phone="0987654321",
+        )
+
+        self.client.login(username="restaurant-owner", password="test-password")
+        updates = self.client.get(
+            reverse(
+                "owner_order_updates",
+                kwargs={"restaurant_id": self.restaurant.id},
+            ),
+            {"since": 0},
+        )
+        self.assertEqual(updates.status_code, 200)
+        self.assertEqual(
+            [order["id"] for order in updates.json()["orders"]],
+            [own_order.id],
+        )
+        self.assertEqual(
+            updates.json()["orders"][0]["table_number"],
+            self.table.table_number,
+        )
+        self.assertEqual(
+            updates.json()["orders"][0]["items"],
+            [{"name": "Soup", "quantity": 1}],
+        )
+        self.assertEqual(
+            updates.json()["orders"][0]["total_amount"],
+            str(self.food.price),
+        )
+
+        status_response = self.client.post(
+            reverse(
+                "update_order_status",
+                kwargs={
+                    "restaurant_id": self.restaurant.id,
+                    "order_id": own_order.id,
+                },
+            ),
+            {"status": "CONFIRMED"},
+        )
+        self.assertRedirects(
+            status_response,
+            reverse("owner_orders", kwargs={"restaurant_id": self.restaurant.id}),
+        )
+        own_order.refresh_from_db()
+        self.assertEqual(own_order.status, "CONFIRMED")
+
+        forbidden_status_response = self.client.post(
+            reverse(
+                "update_order_status",
+                kwargs={
+                    "restaurant_id": self.restaurant.id,
+                    "order_id": other_order.id,
+                },
+            ),
+            {"status": "CONFIRMED"},
+        )
+        self.assertEqual(forbidden_status_response.status_code, 404)

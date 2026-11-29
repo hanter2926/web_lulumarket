@@ -1,33 +1,85 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Restaurant dashboard</title>
+    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
+</head>
+<body>
+<main class="page-shell">
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">Owner workspace</p>
+            <h1>Restaurant dashboard</h1>
+        </div>
+        <a class="button button-secondary" href="{% url 'owner_logout' %}">Logout</a>
+    </header>
 
-<h1>Restaurant Dashboard</h1>
+    {% for message in messages %}
+        <p class="message">{{ message }}</p>
+    {% endfor %}
 
-<a href="{% url 'owner_logout' %}">Logout</a>
+    <section class="summary-grid" aria-label="Business summary">
+        <article class="panel summary-card">
+            <span>Total restaurants</span>
+            <strong>{{ total_restaurants }}</strong>
+        </article>
+        <article class="panel summary-card">
+            <span>Total products</span>
+            <strong>{{ total_products }}</strong>
+        </article>
+        <article class="panel summary-card">
+            <span>Total orders</span>
+            <strong>{{ total_orders }}</strong>
+        </article>
+    </section>
 
-<h3>Total Restaurants: {{ total_restaurants }}</h3>
-<h3>Total Products: {{ total_products }}</h3>
-<h3>Total Orders: {{ total_orders }}</h3>
+    <div class="page-actions">
+        <a class="button" href="{% url 'restaurant_create' %}">Create restaurant</a>
+    </div>
 
-<a href="{% url 'restaurant_create' %}">Create Restaurant</a>
-
-<hr>
-
-{% for restaurant in restaurants %}
-    <h2>{{ restaurant.name }}</h2>
-    <p>{{ restaurant.address }}</p>
-
-    <a href="{% url 'product_list' restaurant.id %}">Manage Products</a>
-
-    <a href="{% url 'restaurant_qr' restaurant.id %}" target="_blank">
-        View QR Code
-    </a>
-
-    <a href="{% url 'owner_orders' restaurant.id %}">View Orders</a>
-
-    <br>
-    <img src="{% url 'restaurant_qr' restaurant.id %}"
-         width="180" alt="Restaurant QR Code">
-
-    <hr>
-{% empty %}
-    <p>No Restaurant Created</p>
-{% endfor %}
+    <section class="restaurant-grid" aria-label="Your restaurants">
+        {% for restaurant in restaurants %}
+            <article class="panel restaurant-card">
+                <div>
+                    <p class="eyebrow">Restaurant</p>
+                    <h2>{{ restaurant.name }}</h2>
+                    <p>{{ restaurant.address }}</p>
+                </div>
+                <div class="button-row">
+                    <a class="button" href="{% url 'product_list' restaurant.id %}">
+                        Manage products
+                    </a>
+                    <a
+                        class="button button-secondary"
+                        href="{% url 'table_list' %}?restaurant_id={{ restaurant.id }}"
+                    >Manage tables &amp; QR codes</a>
+                    <a class="button button-secondary" href="{% url 'owner_orders' restaurant.id %}">
+                        View orders
+                    </a>
+                </div>
+                <div class="restaurant-qr">
+                    <img
+                        src="{% url 'restaurant_qr' restaurant.id %}"
+                        alt="Menu-only QR code for {{ restaurant.name }}"
+                        width="150"
+                        height="150"
+                    >
+                    <div>
+                        <p>Restaurant menu QR</p>
+                        <a href="{% url 'restaurant_qr' restaurant.id %}?download=1" download>
+                            Download restaurant QR
+                        </a>
+                        <p class="muted">Table orders require a table-specific QR.</p>
+                    </div>
+                </div>
+            </article>
+        {% empty %}
+            <p class="empty-state">No restaurant created yet.</p>
+        {% endfor %}
+    </section>
+</main>
+</body>
+</html>
