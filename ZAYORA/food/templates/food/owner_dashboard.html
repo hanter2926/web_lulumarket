@@ -1,15 +1,16 @@
+{% extends "base.html" %}
 {% load static %}
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Restaurant dashboard</title>
-    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
-</head>
-<body>
-{% include "food/owner_navigation.html" %}
-<main class="page-shell">
+
+{% block title %}Restaurant dashboard | Zayaro{% endblock %}
+{% block meta_description %}Manage your restaurants, menus, tables and orders.{% endblock %}
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'food/css/owner.css' %}">
+{% endblock %}
+{% block header %}
+    {% include "food/owner_navigation.html" %}
+{% endblock %}
+{% block content %}
+<div class="page-shell owner-page owner-dashboard">
     <header class="page-header">
         <div>
             <p class="eyebrow">Owner workspace</p>
@@ -22,7 +23,7 @@
         <p class="message">{{ message }}</p>
     {% endfor %}
 
-    <section class="summary-grid" aria-label="Business summary">
+    <section class="summary-grid owner-summary-grid" aria-label="Business summary">
         <article class="panel summary-card">
             <span>Total restaurants</span>
             <strong>{{ total_restaurants }}</strong>
@@ -41,7 +42,7 @@
         <p class="muted">Manage menus, tables, QR codes and orders for each location.</p>
     </div>
 
-    <section class="restaurant-grid" aria-label="Your restaurants">
+    <section id="owner-restaurants" class="restaurant-grid owner-restaurant-grid" aria-label="Your restaurants">
         {% for restaurant in restaurants %}
             <article class="panel restaurant-card">
                 <div>
@@ -81,6 +82,5 @@
             <p class="empty-state">No restaurant created yet.</p>
         {% endfor %}
     </section>
-</main>
-</body>
-</html>
+</div>
+{% endblock %}

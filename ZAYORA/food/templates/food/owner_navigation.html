@@ -9,8 +9,15 @@
         {% endif %}
     </a>
     <nav class="owner-navigation" aria-label="Owner navigation">
-        <a href="{% url 'owner_dashboard' %}">Dashboard</a>
-        <a href="{% url 'restaurant_create' %}">Add restaurant</a>
+        <a href="{% url 'owner_dashboard' %}"{% if request.resolver_match.url_name == "owner_dashboard" %} aria-current="page"{% endif %}>Dashboard</a>
+        <a href="{% url 'owner_dashboard' %}#owner-restaurants">Restaurants</a>
+        <a href="{% url 'restaurant_create' %}"{% if request.resolver_match.url_name == "restaurant_create" %} aria-current="page"{% endif %}>Add restaurant</a>
+        {% if restaurant %}
+            <a href="{% url 'product_list' restaurant.id %}"{% if request.resolver_match.url_name == "product_list" or request.resolver_match.url_name == "product_create" or request.resolver_match.url_name == "product_edit" %} aria-current="page"{% endif %}>Menu</a>
+            <a href="{% url 'owner_orders' restaurant.id %}"{% if request.resolver_match.url_name == "owner_orders" %} aria-current="page"{% endif %}>Orders</a>
+            <a href="{% url 'table_list' %}?restaurant_id={{ restaurant.id }}"{% if request.resolver_match.url_name == "table_list" or request.resolver_match.url_name == "restaurant_tables" %} aria-current="page"{% endif %}>Tables &amp; QR</a>
+        {% endif %}
+        <a href="{% url 'account' %}"{% if request.resolver_match.url_name == "account" %} aria-current="page"{% endif %}>Account</a>
         <a href="{% url 'restaurant_list' %}">Customer site</a>
     </nav>
     <a class="cart-button" href="{% url 'owner_logout' %}">Sign out</a>

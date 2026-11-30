@@ -1,16 +1,16 @@
+{% extends "base.html" %}
 {% load static %}
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ restaurant.name }} orders</title>
-    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
-    <script src="{% static 'food/js/order-notifications.js' %}" defer></script>
-</head>
-<body>
-{% include "food/owner_navigation.html" %}
-<main class="page-shell">
+
+{% block title %}{{ restaurant.name }} orders | Zayaro owner{% endblock %}
+{% block meta_description %}Manage orders for {{ restaurant.name }}.{% endblock %}
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'food/css/owner.css' %}">
+{% endblock %}
+{% block header %}
+    {% include "food/owner_navigation.html" %}
+{% endblock %}
+{% block content %}
+<div class="page-shell owner-page owner-orders-page">
     <header class="page-header">
         <div>
             <p class="eyebrow">Live order desk</p>
@@ -109,6 +109,8 @@
             <p class="empty-state">No orders yet. New orders will appear here.</p>
         {% endfor %}
     </section>
-</main>
-</body>
-</html>
+</div>
+{% endblock %}
+{% block extra_js %}
+    <script src="{% static 'food/js/order-notifications.js' %}" defer></script>
+{% endblock %}

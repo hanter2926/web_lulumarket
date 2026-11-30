@@ -1,15 +1,16 @@
+{% extends "base.html" %}
 {% load static %}
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ restaurant.name }} menu | Zayaro owner</title>
-    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
-</head>
-<body>
-{% include "food/owner_navigation.html" %}
-<main class="page-shell">
+
+{% block title %}{{ restaurant.name }} menu | Zayaro owner{% endblock %}
+{% block meta_description %}Manage menu items, prices and availability for {{ restaurant.name }}.{% endblock %}
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'food/css/owner.css' %}">
+{% endblock %}
+{% block header %}
+    {% include "food/owner_navigation.html" %}
+{% endblock %}
+{% block content %}
+<div class="page-shell owner-page owner-product-list">
     <header class="page-header">
         <div>
             <p class="eyebrow">Menu management</p>
@@ -62,6 +63,5 @@
             </div>
         {% endfor %}
     </section>
-</main>
-</body>
-</html>
+</div>
+{% endblock %}

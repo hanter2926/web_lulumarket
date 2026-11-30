@@ -1,15 +1,16 @@
+{% extends "base.html" %}
 {% load static %}
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% if product %}Edit{% else %}Add{% endif %} menu item | Zayaro</title>
-    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
-</head>
-<body>
-{% include "food/owner_navigation.html" %}
-<main class="page-shell narrow-shell">
+
+{% block title %}{% if product %}Edit{% else %}Add{% endif %} menu item | Zayaro{% endblock %}
+{% block meta_description %}{% if product %}Edit{% else %}Add{% endif %} a menu item for {{ restaurant.name }}.{% endblock %}
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'food/css/owner.css' %}">
+{% endblock %}
+{% block header %}
+    {% include "food/owner_navigation.html" %}
+{% endblock %}
+{% block content %}
+<div class="page-shell narrow-shell owner-page owner-form-page">
     <header class="page-heading">
         <p class="eyebrow">{{ restaurant.name }}</p>
         <h1>{% if product %}Edit menu item{% else %}Add menu item{% endif %}</h1>
@@ -19,7 +20,7 @@
         <p class="message">{{ message }}</p>
     {% endfor %}
 
-    <form class="panel auth-form" method="post" enctype="multipart/form-data">
+    <form class="panel auth-form owner-form" method="post" enctype="multipart/form-data">
         {% csrf_token %}
         <label>
             Item name
@@ -68,6 +69,5 @@
             >Cancel</a>
         </div>
     </form>
-</main>
-</body>
-</html>
+</div>
+{% endblock %}

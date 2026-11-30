@@ -1,16 +1,16 @@
+{% extends "base.html" %}
 {% load static %}
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Add restaurant | Zayaro</title>
-    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
-    <script src="{% static 'food/js/restaurant-location.js' %}" defer></script>
-</head>
-<body>
-{% include "food/owner_navigation.html" %}
-<main class="page-shell narrow-shell">
+
+{% block title %}Add restaurant | Zayaro{% endblock %}
+{% block meta_description %}Add a restaurant location to your Zayaro owner workspace.{% endblock %}
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'food/css/owner.css' %}">
+{% endblock %}
+{% block header %}
+    {% include "food/owner_navigation.html" %}
+{% endblock %}
+{% block content %}
+<div class="page-shell narrow-shell owner-page owner-form-page">
     <header class="page-heading">
         <p class="eyebrow">Owner workspace</p>
         <h1>Add a restaurant</h1>
@@ -21,7 +21,7 @@
         <p class="message">{{ message }}</p>
     {% endfor %}
 
-    <form class="panel auth-form" method="post">
+    <form class="panel auth-form owner-form" method="post">
         {% csrf_token %}
         <label>
             Restaurant name
@@ -90,6 +90,8 @@
             <a class="button button-secondary" href="{% url 'owner_dashboard' %}">Cancel</a>
         </div>
     </form>
-</main>
-</body>
-</html>
+</div>
+{% endblock %}
+{% block extra_js %}
+    <script src="{% static 'food/js/restaurant-location.js' %}" defer></script>
+{% endblock %}

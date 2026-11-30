@@ -1,15 +1,18 @@
+{% extends "base.html" %}
 {% load static %}
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Create owner account | Zayaro</title>
-    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
-</head>
-<body>
-{% include "food/public_navigation.html" %}
-<main class="page-shell narrow-shell auth-shell">
+
+{% block title %}Create owner account | Zayaro{% endblock %}
+{% block meta_description %}Create an owner account to manage your Zayaro restaurant operations.{% endblock %}
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'food/css/owner.css' %}">
+{% endblock %}
+{% block header %}
+    <div class="owner-auth-header">
+        {% include "food/public_navigation.html" %}
+    </div>
+{% endblock %}
+{% block content %}
+<div class="page-shell narrow-shell auth-shell owner-auth-page">
     <section class="panel auth-card">
         <p class="eyebrow">Start managing your locations</p>
         <h1>Create an owner account</h1>
@@ -51,6 +54,5 @@
             Already registered? <a href="{% url 'owner_login' %}">Login</a>
         </p>
     </section>
-</main>
-</body>
-</html>
+</div>
+{% endblock %}
