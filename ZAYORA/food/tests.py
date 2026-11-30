@@ -37,6 +37,100 @@ class ProjectStructureTests(SimpleTestCase):
         self.assertEqual(content.count("<form"), 1)
 
 
+class OwnerRegistrationPasswordValidationTests(TestCase):
+    def setUp(self):
+        self.registration_url = reverse("owner_register")
+
+    def register(self, username, email, password):
+        return self.client.post(
+            self.registration_url,
+            {
+                "username": username,
+                "email": email,
+                "password": password,
+            },
+            follow=True,
+        )
+
+    def assert_registration_rejected(self, username, password, message):
+        response = self.register(
+            username,
+            f"{username}@example.com",
+            password,
+        )
+
+        self.assertRedirects(response, self.registration_url)
+        self.assertContains(response, message)
+        self.assertNotContains(response, password)
+        self.assertFalse(User.objects.filter(username=username).exists())
+
+    def test_rejects_common_password(self):
+        self.assert_registration_rejected(
+            "common-owner",
+            "password123",
+            "This password is too common.",
+        )
+
+    def test_rejects_numeric_only_password(self):
+        self.assert_registration_rejected(
+            "numeric-owner",
+            "12345678",
+            "This password is entirely numeric.",
+        )
+
+    def test_rejects_password_similar_to_submitted_username(self):
+        self.assert_registration_rejected(
+            "similar-owner",
+            "similar-owner",
+            "The password is too similar to the username.",
+        )
+
+    def test_rejects_password_below_configured_minimum_length(self):
+        self.assert_registration_rejected(
+            "short-owner",
+            "xyz",
+            "This password is too short. It must contain at least 8 characters.",
+        )
+
+    def test_valid_password_creates_hashed_user_and_logs_them_in(self):
+        password = "aB9!_Mango-Tiger-57"
+        response = self.register(
+            "valid-owner",
+            "valid-owner@example.com",
+            password,
+        )
+        user = User.objects.get(username="valid-owner")
+
+        self.assertRedirects(
+            response,
+            reverse("owner_dashboard"),
+            fetch_redirect_response=False,
+        )
+        self.assertTrue(user.check_password(password))
+        self.assertNotEqual(user.password, password)
+        self.assertEqual(
+            self.client.session["_auth_user_id"],
+            str(user.pk),
+        )
+
+    def test_duplicate_username_still_rejects_registration(self):
+        User.objects.create_user(
+            username="existing-owner",
+            email="existing@example.com",
+            password="existing-password",
+        )
+
+        response = self.register(
+            "existing-owner",
+            "new@example.com",
+            "aB9!_Mango-Tiger-57",
+        )
+
+        self.assertRedirects(response, self.registration_url)
+        self.assertContains(response, "Username already exists")
+        self.assertEqual(User.objects.filter(username="existing-owner").count(), 1)
+
+
 class PublicRestaurantDiscoveryTests(TestCase):
     def setUp(self):
         self.owner = User.objects.create_user(username="public-owner")

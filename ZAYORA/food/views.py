@@ -7,6 +7,8 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Max, Q
 from django.http import HttpResponse, JsonResponse
@@ -264,7 +266,7 @@ def owner_register(request):
         email = request.POST.get("email", "").strip()
         password = request.POST.get("password", "")
 
-        if not username or not email or len(password) < 8:
+        if not username or not email:
             messages.error(request, "Valid details required")
             return redirect("owner_register")
 
@@ -274,6 +276,13 @@ def owner_register(request):
 
         if User.objects.filter(email__iexact=email).exists():
             messages.error(request, "Email already exists")
+            return redirect("owner_register")
+
+        unsaved_user = User(username=username, email=email)
+        try:
+            validate_password(password, user=unsaved_user)
+        except ValidationError as error:
+            messages.error(request, "; ".join(error.messages))
             return redirect("owner_register")
 
         user = User.objects.create_user(
