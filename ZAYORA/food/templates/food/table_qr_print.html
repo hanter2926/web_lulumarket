@@ -1,0 +1,51 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Table {{ table.table_number }} QR | {{ restaurant.name }}</title>
+    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
+    <script src="{% static 'food/js/restaurant-tables.js' %}" defer></script>
+</head>
+<body>
+<main class="page-shell qr-print-shell">
+    <header class="qr-print-heading">
+        <p class="eyebrow">Restaurant table QR</p>
+        <h1>{{ restaurant.name }}</h1>
+        <h2>Table {{ table.table_number }}</h2>
+    </header>
+
+    <figure class="qr-print-figure">
+        <img
+            class="qr-print-code"
+            src="{% url 'table_qr' restaurant.id table.id %}"
+            alt="QR code for {{ restaurant.name }}, table {{ table.table_number }}"
+        >
+        <figcaption>
+            <span>QR serial</span>
+            <code class="qr-serial">{{ table.qr_token }}</code>
+        </figcaption>
+    </figure>
+
+    {% if not table.is_available %}
+        <p class="message message-warning">
+            This table is inactive. Its QR code will not accept orders until reactivated.
+        </p>
+    {% endif %}
+
+    <div class="button-row qr-print-actions">
+        <button class="button" type="button" data-print-qr>Print QR</button>
+        <a
+            class="button button-secondary"
+            href="{% url 'table_qr' restaurant.id table.id %}?download=1"
+            download
+        >Download QR</a>
+        <a
+            class="button button-secondary"
+            href="{% url 'restaurant_tables' restaurant.id %}"
+        >Back to tables</a>
+    </div>
+</main>
+</body>
+</html>

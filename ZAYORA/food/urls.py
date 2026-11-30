@@ -20,6 +20,26 @@ urlpatterns = [
     path("restaurant-create/", views.restaurant_create, name="restaurant_create"),
     path("table-list/", views.table_list, name="table_list"),
     path(
+        "restaurant/<int:restaurant_id>/tables/",
+        views.table_list,
+        name="restaurant_tables",
+    ),
+    path(
+        "restaurant/<int:restaurant_id>/tables/<int:table_id>/update/",
+        views.table_update,
+        name="table_update",
+    ),
+    path(
+        "restaurant/<int:restaurant_id>/tables/<int:table_id>/availability/",
+        views.table_set_availability,
+        name="table_set_availability",
+    ),
+    path(
+        "restaurant/<int:restaurant_id>/tables/<int:table_id>/regenerate-qr/",
+        views.table_regenerate_qr,
+        name="table_regenerate_qr",
+    ),
+    path(
         "restaurant/<int:restaurant_id>/products/",
         views.product_list,
         name="product_list",
@@ -48,6 +68,11 @@ urlpatterns = [
         "restaurant/<int:restaurant_id>/tables/<int:table_id>/qr/",
         views.table_qr,
         name="table_qr",
+    ),
+    path(
+        "restaurant/<int:restaurant_id>/tables/<int:table_id>/qr/print/",
+        views.table_qr_print,
+        name="table_qr_print",
     ),
     path(
         "food-menu/restaurant/<uuid:token>/",

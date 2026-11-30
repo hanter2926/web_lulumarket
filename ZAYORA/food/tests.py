@@ -1,7 +1,10 @@
-import uuid
-
 from decimal import Decimal
+import uuid
+from urllib.parse import parse_qs, urlsplit
+
+from django.conf import settings
 from django.contrib.auth.models import User
+from django.db import IntegrityError, transaction
 from django.template.loader import render_to_string
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
@@ -179,6 +182,53 @@ class OwnerUiPageTests(TestCase):
                 self.assertContains(response, "Owner navigation")
 
 
+class OwnerAuthenticationRedirectTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            username="redirect-owner",
+            password="test-password",
+        )
+
+    def test_protected_owner_page_redirects_to_existing_owner_login(self):
+        protected_url = reverse("owner_dashboard")
+        response = self.client.get(protected_url)
+        location = urlsplit(response["Location"])
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(location.path, reverse("owner_login"))
+        self.assertEqual(parse_qs(location.query).get("next"), [protected_url])
+        self.assertEqual(settings.LOGIN_URL, "owner_login")
+
+    def test_successful_login_returns_to_safe_requested_page(self):
+        protected_url = reverse("restaurant_create")
+        response = self.client.post(
+            reverse("owner_login"),
+            {
+                "username": "redirect-owner",
+                "password": "test-password",
+                "next": protected_url,
+            },
+        )
+
+        self.assertRedirects(response, protected_url, fetch_redirect_response=False)
+
+    def test_external_next_url_falls_back_to_owner_dashboard(self):
+        response = self.client.post(
+            reverse("owner_login"),
+            {
+                "username": "redirect-owner",
+                "password": "test-password",
+                "next": "https://example.invalid/attacker",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("owner_dashboard"),
+            fetch_redirect_response=False,
+        )
+
+
 class RestaurantLocationTests(TestCase):
     def setUp(self):
         self.owner = User.objects.create_user(
@@ -314,6 +364,227 @@ class TableQrOrderingTests(TestCase):
         )
         self.assertEqual(response.status_code, 404)
 
+    def test_table_management_shows_qr_serial_and_adds_tables(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(
+            reverse("restaurant_tables", kwargs={
+                "restaurant_id": self.restaurant.id,
+            })
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.restaurant.name)
+        self.assertContains(response, str(self.table.qr_token))
+        self.assertContains(response, "Table 7")
+
+        response = self.client.post(
+            reverse("restaurant_tables", kwargs={
+                "restaurant_id": self.restaurant.id,
+            }),
+            {"table_number": "8", "capacity": "6"},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("restaurant_tables", kwargs={
+                "restaurant_id": self.restaurant.id,
+            }),
+        )
+        added_table = RestaurantTable.objects.get(
+            restaurant=self.restaurant,
+            table_number=8,
+        )
+        self.assertEqual(added_table.capacity, 6)
+        self.assertNotEqual(added_table.qr_token, self.table.qr_token)
+
+    def test_table_number_and_capacity_can_be_edited(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(
+            reverse("table_update", kwargs={
+                "restaurant_id": self.restaurant.id,
+                "table_id": self.table.id,
+            }),
+            {"table_number": "9", "capacity": "5"},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("restaurant_tables", kwargs={
+                "restaurant_id": self.restaurant.id,
+            }),
+        )
+        self.table.refresh_from_db()
+        self.assertEqual(self.table.table_number, 9)
+        self.assertEqual(self.table.capacity, 5)
+
+    def test_edit_rejects_duplicate_table_number(self):
+        RestaurantTable.objects.create(
+            restaurant=self.restaurant,
+            table_number=8,
+        )
+        self.client.force_login(self.owner)
+        response = self.client.post(
+            reverse("table_update", kwargs={
+                "restaurant_id": self.restaurant.id,
+                "table_id": self.table.id,
+            }),
+            {"table_number": "8", "capacity": "5"},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("restaurant_tables", kwargs={
+                "restaurant_id": self.restaurant.id,
+            }),
+        )
+        self.table.refresh_from_db()
+        self.assertEqual(self.table.table_number, 7)
+
+    def test_qr_tokens_are_unique(self):
+        second_table = RestaurantTable.objects.create(
+            restaurant=self.restaurant,
+            table_number=8,
+        )
+        self.assertNotEqual(self.table.qr_token, second_table.qr_token)
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                RestaurantTable.objects.create(
+                    restaurant=self.restaurant,
+                    table_number=9,
+                    qr_token=self.table.qr_token,
+                )
+
+    def test_inactive_table_can_be_reactivated_but_does_not_resolve_while_inactive(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(
+            reverse("table_set_availability", kwargs={
+                "restaurant_id": self.restaurant.id,
+                "table_id": self.table.id,
+            }),
+            {"is_available": "0"},
+        )
+        self.assertRedirects(
+            response,
+            reverse("restaurant_tables", kwargs={
+                "restaurant_id": self.restaurant.id,
+            }),
+        )
+        self.table.refresh_from_db()
+        self.assertFalse(self.table.is_available)
+        self.assertEqual(
+            self.client.get(
+                reverse("table_menu", kwargs={"token": self.table.qr_token})
+            ).status_code,
+            404,
+        )
+
+        self.client.post(
+            reverse("table_set_availability", kwargs={
+                "restaurant_id": self.restaurant.id,
+                "table_id": self.table.id,
+            }),
+            {"is_available": "1"},
+        )
+        self.table.refresh_from_db()
+        self.assertTrue(self.table.is_available)
+
+    def test_regenerated_qr_invalidates_previous_token(self):
+        self.client.force_login(self.owner)
+        old_token = self.table.qr_token
+        response = self.client.post(
+            reverse("table_regenerate_qr", kwargs={
+                "restaurant_id": self.restaurant.id,
+                "table_id": self.table.id,
+            })
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("restaurant_tables", kwargs={
+                "restaurant_id": self.restaurant.id,
+            }),
+        )
+        self.table.refresh_from_db()
+        self.assertNotEqual(self.table.qr_token, old_token)
+        self.assertEqual(
+            self.client.get(
+                reverse("table_menu", kwargs={"token": old_token})
+            ).status_code,
+            404,
+        )
+        response = self.client.get(
+            reverse("table_menu", kwargs={"token": self.table.qr_token})
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["table"], self.table)
+
+    def test_print_view_shows_restaurant_table_and_qr_serial(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(
+            reverse("table_qr_print", kwargs={
+                "restaurant_id": self.restaurant.id,
+                "table_id": self.table.id,
+            })
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.restaurant.name)
+        self.assertContains(response, "Table 7")
+        self.assertContains(response, str(self.table.qr_token))
+        self.assertContains(response, "data-print-qr")
+
+    def test_other_owner_cannot_access_table_management_or_qr_actions(self):
+        self.client.force_login(self.other_owner)
+        urls = [
+            (
+                "get",
+                reverse("restaurant_tables", kwargs={
+                    "restaurant_id": self.restaurant.id,
+                }),
+            ),
+            (
+                "post",
+                reverse("table_update", kwargs={
+                    "restaurant_id": self.restaurant.id,
+                    "table_id": self.table.id,
+                }),
+            ),
+            (
+                "post",
+                reverse("table_set_availability", kwargs={
+                    "restaurant_id": self.restaurant.id,
+                    "table_id": self.table.id,
+                }),
+            ),
+            (
+                "post",
+                reverse("table_regenerate_qr", kwargs={
+                    "restaurant_id": self.restaurant.id,
+                    "table_id": self.table.id,
+                }),
+            ),
+            (
+                "get",
+                reverse("table_qr", kwargs={
+                    "restaurant_id": self.restaurant.id,
+                    "table_id": self.table.id,
+                }),
+            ),
+            (
+                "get",
+                reverse("table_qr_print", kwargs={
+                    "restaurant_id": self.restaurant.id,
+                    "table_id": self.table.id,
+                }),
+            ),
+        ]
+
+        for method, url in urls:
+            with self.subTest(method=method, url=url):
+                response = getattr(self.client, method)(url)
+                self.assertEqual(response.status_code, 404)
+
     def test_qr_tokens_resolve_only_their_table_and_legacy_id_route_is_gone(self):
         response = self.client.get(
             reverse("table_menu", kwargs={"token": self.table.qr_token})
@@ -368,6 +639,10 @@ class TableQrOrderingTests(TestCase):
         response = self.client.post(reverse("place_order"), order_data)
 
         self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            f"QR serial: {self.table.qr_token}",
+        )
         order = Order.objects.get()
         self.assertEqual(order.table, self.table)
         self.assertEqual(order.restaurant, self.restaurant)
@@ -380,6 +655,28 @@ class TableQrOrderingTests(TestCase):
         )
         self.assertEqual(duplicate_response.status_code, 200)
         self.assertEqual(Order.objects.count(), 1)
+
+    def test_owner_order_list_displays_actual_table_qr_serial(self):
+        Order.objects.create(
+            restaurant=self.restaurant,
+            table=self.table,
+            customer_name="Guest",
+            customer_phone="1234567890",
+            total_amount=self.food.price,
+            idempotency_key=uuid.uuid4(),
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.get(
+            reverse(
+                "owner_orders",
+                kwargs={"restaurant_id": self.restaurant.id},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f"QR {self.table.qr_token}")
+        self.assertNotContains(response, f"QR-{self.table.id}")
 
     def test_invalid_quantity_does_not_create_order(self):
         self.client.get(
@@ -447,6 +744,12 @@ class TableQrOrderingTests(TestCase):
 
         self.table.is_available = False
         self.table.save(update_fields=["is_available"])
+        self.assertEqual(
+            self.client.get(
+                reverse("table_menu", kwargs={"token": self.table.qr_token})
+            ).status_code,
+            404,
+        )
         response = self.client.post(
             reverse("place_order"),
             {

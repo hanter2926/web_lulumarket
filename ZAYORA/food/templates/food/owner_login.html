@@ -21,6 +21,9 @@
 
         <form class="auth-form" method="post">
             {% csrf_token %}
+            {% if next %}
+                <input type="hidden" name="next" value="{{ next }}">
+            {% endif %}
             <label>
                 Username
                 <input type="text" name="username" autocomplete="username" required>

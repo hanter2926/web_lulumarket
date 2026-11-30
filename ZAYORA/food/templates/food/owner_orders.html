@@ -42,7 +42,7 @@
                         <h2>
                             {% if order.table %}
                                 Table {{ order.table.table_number }}
-                                <span class="muted">· QR-{{ order.table.id }}</span>
+                                <span class="muted">· QR {{ order.table.qr_token }}</span>
                             {% else %}
                                 Table not linked (legacy order)
                             {% endif %}

@@ -18,8 +18,16 @@
     <header class="site-header">
         <div class="container header-inner">
             <a class="brand" href="{% url 'home' %}" aria-label="Zayaro home">
-                <span class="brand-mark" aria-hidden="true">Z</span>
-                <span>Zayaro</span>
+                {% if website_settings and website_settings.logo %}
+                    <img
+                        class="brand-logo"
+                        src="{{ website_settings.logo.url }}"
+                        alt="Zayaro"
+                    >
+                {% else %}
+                    <span class="brand-mark" aria-hidden="true">Z</span>
+                    <span>Zayaro</span>
+                {% endif %}
             </a>
 
             <button
@@ -259,8 +267,16 @@
     <footer class="site-footer">
         <div class="container footer-inner">
             <a class="brand brand-footer" href="{% url 'home' %}">
-                <span class="brand-mark" aria-hidden="true">Z</span>
-                <span>Zayaro</span>
+                {% if website_settings and website_settings.logo %}
+                    <img
+                        class="brand-logo"
+                        src="{{ website_settings.logo.url }}"
+                        alt="Zayaro"
+                    >
+                {% else %}
+                    <span class="brand-mark" aria-hidden="true">Z</span>
+                    <span>Zayaro</span>
+                {% endif %}
             </a>
             <p>Thoughtful ordering for restaurants and their guests.</p>
             <a class="footer-login" href="{% url 'owner_login' %}">Owner login</a>

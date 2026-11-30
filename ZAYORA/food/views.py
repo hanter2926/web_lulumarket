@@ -12,6 +12,7 @@ from django.db.models import Max, Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import Food, Order, OrderItem, Restaurant, RestaurantTable
@@ -127,10 +128,11 @@ def qr_ordering_guide(request):
 # RESTAURANT TABLE LIST
 
 @login_required
-def table_list(request):
+def table_list(request, restaurant_id=None):
+    restaurant_id = restaurant_id or request.GET.get("restaurant_id")
     restaurant = get_object_or_404(
         Restaurant,
-        id=request.GET.get("restaurant_id"),
+        id=restaurant_id,
         owner=request.user
     )
 
@@ -140,9 +142,7 @@ def table_list(request):
             capacity = int(request.POST.get("capacity", "4"))
         except (TypeError, ValueError):
             messages.error(request, "Enter a valid table number and capacity")
-            return redirect(
-                f"{reverse('table_list')}?restaurant_id={restaurant.id}"
-            )
+            return redirect("restaurant_tables", restaurant_id=restaurant.id)
 
         if table_number < 1 or capacity < 1:
             messages.error(request, "Table number and capacity must be positive")
@@ -157,18 +157,105 @@ def table_list(request):
             else:
                 messages.error(request, "That table number already exists")
 
-        return redirect(
-            f"{reverse('table_list')}?restaurant_id={restaurant.id}"
-        )
+        return redirect("restaurant_tables", restaurant_id=restaurant.id)
 
     tables = RestaurantTable.objects.filter(
         restaurant=restaurant
-    )
+    ).order_by("table_number", "id")
 
     return render(request, "food/table_list.html", {
         "restaurant": restaurant,
         "tables": tables
     })
+
+
+def _get_owned_table(request, restaurant_id, table_id):
+    return get_object_or_404(
+        RestaurantTable.objects.select_related("restaurant"),
+        id=table_id,
+        restaurant_id=restaurant_id,
+        restaurant__owner=request.user,
+    )
+
+
+@login_required
+@require_POST
+def table_update(request, restaurant_id, table_id):
+    table = _get_owned_table(request, restaurant_id, table_id)
+    try:
+        table_number = int(request.POST.get("table_number", ""))
+        capacity = int(request.POST.get("capacity", ""))
+    except (TypeError, ValueError):
+        messages.error(request, "Enter a valid table number and capacity")
+        return redirect("restaurant_tables", restaurant_id=restaurant_id)
+
+    if table_number < 1 or capacity < 1:
+        messages.error(request, "Table number and capacity must be positive")
+        return redirect("restaurant_tables", restaurant_id=restaurant_id)
+
+    table.table_number = table_number
+    table.capacity = capacity
+    try:
+        with transaction.atomic():
+            table.save(update_fields=["table_number", "capacity"])
+    except IntegrityError:
+        messages.error(
+            request,
+            "That table number already exists for this restaurant",
+        )
+        return redirect("restaurant_tables", restaurant_id=restaurant_id)
+
+    messages.success(request, "Table updated")
+    return redirect("restaurant_tables", restaurant_id=restaurant_id)
+
+
+@login_required
+@require_POST
+def table_set_availability(request, restaurant_id, table_id):
+    table = _get_owned_table(request, restaurant_id, table_id)
+    value = request.POST.get("is_available")
+    if value not in ("0", "1"):
+        messages.error(request, "Choose a valid table status")
+        return redirect("restaurant_tables", restaurant_id=restaurant_id)
+
+    table.is_available = value == "1"
+    table.save(update_fields=["is_available"])
+    messages.success(
+        request,
+        "Table activated" if table.is_available else "Table deactivated",
+    )
+    return redirect("restaurant_tables", restaurant_id=restaurant_id)
+
+
+@login_required
+@require_POST
+def table_regenerate_qr(request, restaurant_id, table_id):
+    table = _get_owned_table(request, restaurant_id, table_id)
+    old_token = table.qr_token
+
+    for attempt in range(3):
+        table.qr_token = uuid.uuid4()
+        try:
+            with transaction.atomic():
+                table.save(update_fields=["qr_token"])
+            break
+        except IntegrityError:
+            if attempt == 2:
+                table.qr_token = old_token
+                messages.error(
+                    request,
+                    "Could not generate a unique QR serial. Please try again.",
+                )
+                return redirect(
+                    "restaurant_tables",
+                    restaurant_id=restaurant_id,
+                )
+
+    messages.success(
+        request,
+        "QR code regenerated. Previously printed QR codes no longer work.",
+    )
+    return redirect("restaurant_tables", restaurant_id=restaurant_id)
 
 
 def owner_register(request):
@@ -203,6 +290,8 @@ def owner_register(request):
 
 # OWNER LOGIN
 def owner_login(request):
+    next_url = request.POST.get("next") or request.GET.get("next", "")
+
     if request.method == "POST":
         user = authenticate(
             request,
@@ -212,11 +301,17 @@ def owner_login(request):
 
         if user is not None:
             login(request, user)
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
+                return redirect(next_url)
             return redirect("owner_dashboard")
 
         messages.error(request, "Invalid username or password")
 
-    return render(request, "food/owner_login.html")
+    return render(request, "food/owner_login.html", {"next": next_url})
 
 
 # LOGOUT
@@ -411,12 +506,7 @@ def restaurant_qr(request, restaurant_id):
 
 @login_required
 def table_qr(request, restaurant_id, table_id):
-    table = get_object_or_404(
-        RestaurantTable.objects.select_related("restaurant"),
-        id=table_id,
-        restaurant_id=restaurant_id,
-        restaurant__owner=request.user,
-    )
+    table = _get_owned_table(request, restaurant_id, table_id)
     menu_url = request.build_absolute_uri(
         reverse("table_menu", kwargs={"token": table.qr_token})
     )
@@ -426,6 +516,15 @@ def table_qr(request, restaurant_id, table_id):
         if request.GET.get("download") == "1"
         else None,
     )
+
+
+@login_required
+def table_qr_print(request, restaurant_id, table_id):
+    table = _get_owned_table(request, restaurant_id, table_id)
+    return render(request, "food/table_qr_print.html", {
+        "restaurant": table.restaurant,
+        "table": table,
+    })
 
 
 def _set_qr_context(request, kind, token):

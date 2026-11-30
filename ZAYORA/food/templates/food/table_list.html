@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ restaurant.name }} tables</title>
     <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
+    <script src="{% static 'food/js/restaurant-tables.js' %}" defer></script>
 </head>
 <body>
 {% include "food/owner_navigation.html" %}
@@ -15,9 +16,11 @@
             <p class="eyebrow">Restaurant management</p>
             <h1>{{ restaurant.name }} tables</h1>
         </div>
-        <a class="button button-secondary" href="{% url 'owner_dashboard' %}">
-            Dashboard
-        </a>
+        <div class="button-row">
+            <a class="button button-secondary" href="{% url 'owner_dashboard' %}">
+                Dashboard
+            </a>
+        </div>
     </header>
 
     {% for message in messages %}
@@ -26,9 +29,12 @@
 
     <section class="panel">
         <h2>Add a table</h2>
-        <form class="table-form" method="post">
+        <form
+            class="table-form"
+            method="post"
+            action="{% url 'restaurant_tables' restaurant.id %}"
+        >
             {% csrf_token %}
-            <input type="hidden" name="restaurant_id" value="{{ restaurant.id }}">
             <label>
                 Table number
                 <input type="number" name="table_number" min="1" required>
@@ -44,13 +50,13 @@
     <section class="table-grid" aria-label="Restaurant tables">
         {% for table in tables %}
             <article class="panel table-card">
-                <div>
-                    <p class="eyebrow">QR-{{ table.id }}</p>
+                <div class="table-card-heading">
+                    <p class="eyebrow">QR serial</p>
+                    <code class="qr-serial">{{ table.qr_token }}</code>
                     <h2>Table {{ table.table_number }}</h2>
                     <p>Capacity: {{ table.capacity }}</p>
-                    <p>
-                        Ordering:
-                        {% if table.is_available %}Available{% else %}Unavailable{% endif %}
+                    <p class="table-state {% if table.is_available %}is-active{% else %}is-inactive{% endif %}">
+                        {% if table.is_available %}Active{% else %}Inactive{% endif %}
                     </p>
                 </div>
                 <img
@@ -60,18 +66,81 @@
                     width="180"
                     height="180"
                 >
-                <div class="button-row">
-                    <a
-                        class="button"
-                        href="{% url 'table_qr' restaurant.id table.id %}?download=1"
-                        download
-                    >Download QR</a>
-                    <a
-                        class="button button-secondary"
-                        href="{% url 'table_qr' restaurant.id table.id %}"
-                        target="_blank"
-                        rel="noopener"
-                    >Print QR</a>
+                <div class="table-card-actions">
+                    <form
+                        class="table-action-form"
+                        method="post"
+                        action="{% url 'table_update' restaurant.id table.id %}"
+                    >
+                        {% csrf_token %}
+                        <label>
+                            Table number
+                            <input
+                                type="number"
+                                name="table_number"
+                                min="1"
+                                value="{{ table.table_number }}"
+                                required
+                            >
+                        </label>
+                        <label>
+                            Capacity
+                            <input
+                                type="number"
+                                name="capacity"
+                                min="1"
+                                value="{{ table.capacity }}"
+                                required
+                            >
+                        </label>
+                        <button class="button button-secondary" type="submit">
+                            Save table
+                        </button>
+                    </form>
+
+                    <div class="button-row">
+                        <a
+                            class="button"
+                            href="{% url 'table_qr' restaurant.id table.id %}?download=1"
+                            download
+                        >Download QR</a>
+                        <a
+                            class="button button-secondary"
+                            href="{% url 'table_qr_print' restaurant.id table.id %}"
+                        >Print QR</a>
+                    </div>
+
+                    <form
+                        class="table-action-form"
+                        method="post"
+                        action="{% url 'table_set_availability' restaurant.id table.id %}"
+                    >
+                        {% csrf_token %}
+                        <input
+                            type="hidden"
+                            name="is_available"
+                            value="{% if table.is_available %}0{% else %}1{% endif %}"
+                        >
+                        <button
+                            class="button button-secondary"
+                            type="submit"
+                        >
+                            {% if table.is_available %}Deactivate table{% else %}Reactivate table{% endif %}
+                        </button>
+                    </form>
+
+                    <form
+                        class="table-action-form"
+                        method="post"
+                        action="{% url 'table_regenerate_qr' restaurant.id table.id %}"
+                        data-confirm-form
+                        data-confirm-message="Regenerate this QR? Previously printed QR codes will stop working."
+                    >
+                        {% csrf_token %}
+                        <button class="button button-secondary" type="submit">
+                            Regenerate QR
+                        </button>
+                    </form>
                 </div>
             </article>
         {% empty %}

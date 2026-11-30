@@ -1,7 +1,12 @@
 <header class="owner-app-header">
     <a class="public-brand" href="{% url 'owner_dashboard' %}" aria-label="Owner dashboard">
-        <span class="public-brand-mark" aria-hidden="true">Z</span>
-        <span>Zayaro <span class="owner-brand-label">Owner</span></span>
+        {% if website_settings and website_settings.logo %}
+            <img class="public-brand-logo" src="{{ website_settings.logo.url }}" alt="Zayaro">
+            <span class="owner-brand-label">Owner</span>
+        {% else %}
+            <span class="public-brand-mark" aria-hidden="true">Z</span>
+            <span>Zayaro <span class="owner-brand-label">Owner</span></span>
+        {% endif %}
     </a>
     <nav class="owner-navigation" aria-label="Owner navigation">
         <a href="{% url 'owner_dashboard' %}">Dashboard</a>

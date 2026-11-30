@@ -13,6 +13,7 @@ __pycache__/
 mono/db.sqlite3-journal
 mono/media/
 mono/staticfiles/
+/ZAYORA/media/
 
 # Local tooling
 .vscode/*.log

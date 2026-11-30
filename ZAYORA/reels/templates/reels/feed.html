@@ -15,8 +15,12 @@
 <body>
     <header class="reels-header">
         <a class="reels-brand" href="{% url 'customer_home' %}">
-            <span class="reels-brand-mark" aria-hidden="true">Z</span>
-            <span>Zayaro</span>
+            {% if website_settings and website_settings.logo %}
+                <img class="reels-brand-logo" src="{{ website_settings.logo.url }}" alt="Zayaro">
+            {% else %}
+                <span class="reels-brand-mark" aria-hidden="true">Z</span>
+                <span>Zayaro</span>
+            {% endif %}
         </a>
         <nav class="desktop-navigation" aria-label="Main navigation">
             <a href="{% url 'customer_home' %}">Home</a>

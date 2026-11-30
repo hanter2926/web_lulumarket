@@ -40,15 +40,17 @@ button:focus-visible {
 }
 
 .reels-header {
-    position: relative;
-    z-index: 2;
+    position: sticky;
+    top: 0;
+    z-index: 20;
     display: flex;
     min-height: 4rem;
     align-items: center;
     justify-content: space-between;
     padding: 0.6rem clamp(1rem, 4vw, 2.5rem);
     border-bottom: 1px solid var(--reels-line);
-    background: var(--reels-bg);
+    background: rgb(16 17 15 / 96%);
+    backdrop-filter: blur(14px);
 }
 
 .reels-brand {
@@ -69,6 +71,15 @@ button:focus-visible {
     border-radius: 0.6rem;
     background: var(--reels-accent);
     color: #172010;
+}
+
+.reels-brand-logo {
+    display: block;
+    width: auto;
+    max-width: min(10rem, 38vw);
+    height: 2.35rem;
+    object-fit: contain;
+    object-position: left center;
 }
 
 .desktop-navigation {
@@ -283,6 +294,10 @@ button:focus-visible {
     .reels-app {
         min-height: calc(100svh - 7.3rem);
         padding: 0.65rem 0.65rem 0.4rem;
+    }
+
+    body {
+        padding-bottom: calc(3.8rem + env(safe-area-inset-bottom));
     }
 
     .feed-heading {

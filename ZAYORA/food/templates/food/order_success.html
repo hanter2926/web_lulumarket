@@ -17,7 +17,7 @@
         <p>Restaurant: {{ order.restaurant.name }}</p>
         {% if order.table %}
             <p>Table: {{ order.table.table_number }}</p>
-            <p>QR serial: QR-{{ order.table.id }}</p>
+            <p>QR serial: {{ order.table.qr_token }}</p>
         {% endif %}
         <p>
             Status:

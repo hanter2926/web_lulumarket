@@ -47,6 +47,15 @@ button:hover,
     color: #fff;
 }
 
+.public-brand-logo {
+    display: block;
+    width: auto;
+    max-width: min(10rem, 38vw);
+    height: 2.5rem;
+    object-fit: contain;
+    object-position: left center;
+}
+
 .button-secondary {
     border: 1px solid #c8d6cc;
     background: #fff;
@@ -489,16 +498,20 @@ a:focus-visible {
 }
 
 .public-app-header {
-    position: relative;
-    z-index: 4;
+    position: sticky;
+    top: 0;
+    z-index: 30;
     display: flex;
-    width: min(1120px, calc(100% - 2rem));
+    width: 100%;
     min-height: 4.5rem;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    margin: 0 auto;
-    padding: 0.55rem 0;
+    margin: 0;
+    padding: 0.55rem max(1rem, calc((100% - 1120px) / 2));
+    border-bottom: 1px solid #e9e3f3;
+    background: rgb(255 255 255 / 96%);
+    backdrop-filter: blur(14px);
 }
 
 .public-brand {
@@ -598,6 +611,7 @@ a:focus-visible {
     .public-app-header {
         min-height: 4rem;
         margin-bottom: 0.25rem;
+        padding-inline: 1rem;
     }
 
     .public-navigation {
@@ -728,14 +742,20 @@ a:focus-visible {
 }
 
 .owner-app-header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
     display: flex;
-    width: min(1120px, calc(100% - 2rem));
+    width: 100%;
     min-height: 4.5rem;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    margin: 0 auto;
-    padding: 0.55rem 0;
+    margin: 0;
+    padding: 0.55rem max(1rem, calc((100% - 1120px) / 2));
+    border-bottom: 1px solid #e9e3f3;
+    background: rgb(255 255 255 / 96%);
+    backdrop-filter: blur(14px);
 }
 
 .owner-navigation {
@@ -1092,7 +1112,7 @@ a:focus-visible {
     .owner-app-header {
         flex-wrap: wrap;
         gap: 0.5rem;
-        padding: 0.75rem 0;
+        padding: 0.75rem 1rem;
     }
 
     .owner-navigation {
@@ -1138,6 +1158,77 @@ a:focus-visible {
     }
 }
 
+.table-card-actions,
+.table-action-form {
+    display: grid;
+    gap: 0.8rem;
+}
+
+.table-card-actions {
+    width: 100%;
+}
+
+.table-action-form {
+    padding-top: 0.8rem;
+    border-top: 1px solid #e8eee9;
+}
+
+.table-state {
+    font-weight: 750;
+}
+
+.table-state.is-active {
+    color: #176b48;
+}
+
+.table-state.is-inactive {
+    color: #9a3e34;
+}
+
+.qr-serial {
+    display: block;
+    overflow-wrap: anywhere;
+    color: #52635a;
+    font-size: 0.78rem;
+}
+
+.qr-print-shell {
+    max-width: 760px;
+}
+
+.qr-print-heading {
+    margin-bottom: 1.5rem;
+    text-align: center;
+}
+
+.qr-print-heading h2 {
+    color: #52635a;
+}
+
+.qr-print-figure {
+    margin: 0 auto 1.5rem;
+    text-align: center;
+}
+
+.qr-print-code {
+    display: block;
+    width: min(78vw, 460px);
+    height: auto;
+    margin: 0 auto 1rem;
+    image-rendering: pixelated;
+}
+
+.qr-print-figure figcaption span {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: #63746a;
+}
+
+.qr-print-actions {
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
 @media print {
     body {
         background: #fff;
@@ -1148,6 +1239,18 @@ a:focus-visible {
     .table-form,
     .page-actions {
         display: none;
+    }
+
+    .qr-print-shell {
+        width: 100%;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .qr-print-code {
+        width: 90mm;
+        max-width: 100%;
     }
 
     .panel {
