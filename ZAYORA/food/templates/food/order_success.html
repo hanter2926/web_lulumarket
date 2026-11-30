@@ -1,54 +1,55 @@
+{% extends "base.html" %}
 {% load static %}
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Order confirmed</title>
-    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
-</head>
-<body>
-{% include "food/public_navigation.html" %}
-<main class="page-shell narrow-shell">
-    <section class="panel success-card">
-        <p class="eyebrow">Order received</p>
-        <h1>Thank you, {{ order.customer_name }}</h1>
-        <p class="order-number">Order #{{ order.id }}</p>
-        <p>Restaurant: {{ order.restaurant.name }}</p>
-        {% if order.table %}
-            <p>Table: {{ order.table.table_number }}</p>
-            <p>QR serial: {{ order.table.qr_token }}</p>
-        {% endif %}
-        <p>
-            Status:
-            {% if order.status == "PENDING" %}New
-            {% elif order.status == "CONFIRMED" %}Accepted
-            {% elif order.status == "PREPARING" %}Preparing
-            {% elif order.status == "COMPLETED" %}Served
-            {% else %}{{ order.get_status_display }}{% endif %}
-        </p>
 
-        <h2>Items</h2>
-        <ul class="order-items">
-            {% for item in order.items.all %}
-                <li>
-                    {{ item.food.name }} × {{ item.quantity }}
-                    <span>₹{{ item.price }} each</span>
-                </li>
-            {% endfor %}
-        </ul>
-        <p class="order-total">Total: ₹{{ order.total_amount }}</p>
+{% block title %}Order confirmed | Zayaro{% endblock %}
+{% block meta_description %}Your Zayaro order has been received.{% endblock %}
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'food/css/customer.css' %}">
+{% endblock %}
+{% block header %}{% include "food/public_navigation.html" %}{% endblock %}
 
-        {% if order.table %}
-            <a class="button" href="{% url 'table_menu' order.table.qr_token %}">
-                Back to menu
-            </a>
-        {% else %}
-            <a class="button" href="{% url 'food_menu' order.restaurant.qr_token %}">
-                Back to menu
-            </a>
-        {% endif %}
-    </section>
-</main>
-</body>
-</html>
+{% block content %}
+<div class="customer-page">
+    <div class="page-container narrow-shell">
+        <section class="card success-card">
+            <p class="eyebrow">Order received</p>
+            <h1>Thank you, {{ order.customer_name }}</h1>
+            <p class="order-number">Order #{{ order.id }}</p>
+            <p>Restaurant: {{ order.restaurant.name }}</p>
+            {% if order.table %}
+                <p>Table: {{ order.table.table_number }}</p>
+                <p>QR serial: {{ order.table.qr_token }}</p>
+            {% endif %}
+            <p>
+                Status:
+                {% if order.status == "PENDING" %}New
+                {% elif order.status == "CONFIRMED" %}Accepted
+                {% elif order.status == "PREPARING" %}Preparing
+                {% elif order.status == "COMPLETED" %}Served
+                {% else %}{{ order.get_status_display }}{% endif %}
+            </p>
+
+            <h2>Items</h2>
+            <ul class="order-items">
+                {% for item in order.items.all %}
+                    <li>
+                        {{ item.food.name }} × {{ item.quantity }}
+                        <span>₹{{ item.price }} each</span>
+                    </li>
+                {% endfor %}
+            </ul>
+            <p class="order-total">Total: ₹{{ order.total_amount }}</p>
+
+            {% if order.table %}
+                <a class="btn btn-primary" href="{% url 'table_menu' order.table.qr_token %}">
+                    Back to menu
+                </a>
+            {% else %}
+                <a class="btn btn-primary" href="{% url 'food_menu' order.restaurant.qr_token %}">
+                    Back to menu
+                </a>
+            {% endif %}
+        </section>
+    </div>
+</div>
+{% endblock %}

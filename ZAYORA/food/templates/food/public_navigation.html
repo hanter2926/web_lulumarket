@@ -1,4 +1,4 @@
-<header class="public-app-header">
+<header class="public-app-header site-header">
     <a class="public-brand" href="{% url 'customer_home' %}" aria-label="Zayaro app home">
         {% if website_settings and website_settings.logo %}
             <img class="public-brand-logo" src="{{ website_settings.logo.url }}" alt="Zayaro">
@@ -7,7 +7,7 @@
             <span>Zayaro</span>
         {% endif %}
     </a>
-    <nav class="public-navigation" aria-label="Customer navigation">
+    <nav class="public-navigation site-nav" aria-label="Customer navigation">
         <a
             href="{% url 'customer_home' %}"
             {% if active_nav == "home" %}class="is-active" aria-current="page"{% endif %}
@@ -27,7 +27,7 @@
         >Account</a>
     </nav>
     <a
-        class="cart-button{% if active_nav == 'cart' %} is-active{% endif %}"
+        class="cart-button btn btn-primary{% if active_nav == 'cart' %} is-active{% endif %}"
         href="{% url 'food_cart' %}"
         aria-label="Open cart"
     >Cart</a>

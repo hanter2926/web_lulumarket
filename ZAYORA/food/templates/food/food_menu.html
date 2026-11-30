@@ -1,68 +1,85 @@
+{% extends "base.html" %}
 {% load static %}
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ restaurant.name }} menu</title>
-    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
-</head>
-<body>
-{% include "food/public_navigation.html" %}
-<main class="page-shell">
-    <header class="menu-header panel">
-        <div>
-            <p class="eyebrow">Restaurant menu</p>
-            <h1>{{ restaurant.name }}</h1>
-            <p>{{ restaurant.description }}</p>
-            <p>{{ restaurant.address }}</p>
-            {% if table %}
-                <p class="table-context">Ordering for Table {{ table.table_number }}</p>
-            {% else %}
-                <p class="table-context">Browse menu · Scan a table QR to order</p>
-            {% endif %}
-        </div>
-        <a class="button button-secondary" href="{% url 'food_cart' %}">My cart</a>
-    </header>
 
-    {% for message in messages %}
-        <p class="message">{{ message }}</p>
-    {% endfor %}
+{% block title %}{{ restaurant.name }} menu{% endblock %}
+{% block meta_description %}Browse the menu at {{ restaurant.name }} on Zayaro.{% endblock %}
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'food/css/customer.css' %}">
+{% endblock %}
+{% block header %}{% include "food/public_navigation.html" %}{% endblock %}
 
-    <section class="menu-grid" aria-label="Available food">
-        {% for food in foods %}
-            <article class="panel food-card">
-                {% if food.image %}
-                    <img
-                        class="food-image"
-                        src="{{ food.image.url }}"
-                        alt="{{ food.name }}"
-                        loading="lazy"
-                    >
+{% block content %}
+<div class="customer-page">
+    <div class="page-container">
+        <header class="card menu-header">
+            <div>
+                <p class="eyebrow">Restaurant menu</p>
+                <h1>{{ restaurant.name }}</h1>
+                <p>{{ restaurant.description }}</p>
+                <p>{{ restaurant.address }}</p>
+                {% if table %}
+                    <p class="table-context">Ordering for Table {{ table.table_number }}</p>
+                {% else %}
+                    <p class="table-context">Browse menu · Scan a table QR to order</p>
                 {% endif %}
-                <div class="food-card-content">
-                    <h2>{{ food.name }}</h2>
-                    <p>{{ food.description }}</p>
-                    <strong class="price">₹{{ food.price }}</strong>
-                    <a class="text-link" href="{% url 'food_detail' food.id %}">View details</a>
-                    {% if ordering_enabled %}
-                        <form class="add-form" method="post" action="{% url 'add_to_cart' food.id %}">
-                            {% csrf_token %}
-                            <label>
-                                Quantity
-                                <input type="number" name="quantity" min="1" max="100" value="1" required>
-                            </label>
-                            <button class="button" type="submit">Add to cart</button>
-                        </form>
-                    {% else %}
-                        <p class="muted">Scan a table QR code to add this item to an order.</p>
-                    {% endif %}
-                </div>
-            </article>
-        {% empty %}
-            <p class="empty-state">No food is currently available.</p>
+            </div>
+            <a class="btn btn-outline" href="{% url 'food_cart' %}">My cart</a>
+        </header>
+
+        {% for message in messages %}
+            <p class="message" role="status">{{ message }}</p>
         {% endfor %}
-    </section>
-</main>
-</body>
-</html>
+
+        <section class="menu-grid" aria-label="Available food">
+            {% for food in foods %}
+                <article class="card food-card">
+                    {% if food.image %}
+                        <img
+                            class="food-image"
+                            src="{{ food.image.url }}"
+                            alt="{{ food.name }}"
+                            loading="lazy"
+                        >
+                    {% endif %}
+                    <div class="food-card-content">
+                        <h2>{{ food.name }}</h2>
+                        <p>{{ food.description }}</p>
+                        <strong class="price">₹{{ food.price }}</strong>
+                        <a class="text-link" href="{% url 'food_detail' food.id %}">
+                            View details
+                        </a>
+                        {% if ordering_enabled %}
+                            <form
+                                class="add-form"
+                                method="post"
+                                action="{% url 'add_to_cart' food.id %}"
+                            >
+                                {% csrf_token %}
+                                <label class="form-label">
+                                    Quantity
+                                    <input
+                                        class="form-control"
+                                        type="number"
+                                        name="quantity"
+                                        min="1"
+                                        max="100"
+                                        value="1"
+                                        required
+                                    >
+                                </label>
+                                <button class="btn btn-primary" type="submit">Add to cart</button>
+                            </form>
+                        {% else %}
+                            <p class="muted">
+                                Scan a table QR code to add this item to an order.
+                            </p>
+                        {% endif %}
+                    </div>
+                </article>
+            {% empty %}
+                <p class="empty-state" role="status">No food is currently available.</p>
+            {% endfor %}
+        </section>
+    </div>
+</div>
+{% endblock %}

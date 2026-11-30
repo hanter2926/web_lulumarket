@@ -1,101 +1,117 @@
+{% extends "base.html" %}
 {% load static %}
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Your cart</title>
-    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
-</head>
-<body>
-{% include "food/public_navigation.html" %}
-<main class="page-shell narrow-shell">
-    <header class="page-header">
-        <div>
-            <p class="eyebrow">Your order</p>
-            <h1>Cart</h1>
-            {% if table %}<p>Table {{ table.table_number }}</p>{% endif %}
-        </div>
-    </header>
 
-    {% for message in messages %}
-        <p class="message">{{ message }}</p>
-    {% endfor %}
+{% block title %}Your cart | Zayaro{% endblock %}
+{% block meta_description %}Review your order and checkout with Zayaro.{% endblock %}
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'food/css/customer.css' %}">
+{% endblock %}
+{% block header %}{% include "food/public_navigation.html" %}{% endblock %}
 
-    {% if unavailable_count %}
-        <p class="message message-warning">
-            {{ unavailable_count }} cart item(s) are invalid or no longer available.
-            Remove them before placing an order.
-        </p>
-    {% endif %}
+{% block content %}
+<div class="customer-page">
+    <div class="page-container narrow-shell">
+        <header class="page-header">
+            <div>
+                <p class="eyebrow">Your order</p>
+                <h1>Cart</h1>
+                {% if table %}<p>Table {{ table.table_number }}</p>{% endif %}
+            </div>
+        </header>
 
-    <section class="cart-items" aria-label="Cart items">
-        {% for item in cart_items %}
-            <article class="panel cart-item">
-                <div>
-                    <h2>{{ item.food.name }}</h2>
-                    <p>₹{{ item.food.price }} each</p>
-                    <p>Subtotal: <strong>₹{{ item.subtotal }}</strong></p>
-                </div>
-                <form class="cart-quantity-form" method="post" action="{% url 'cart_update' item.food.id %}">
+        {% for message in messages %}
+            <p class="message" role="status">{{ message }}</p>
+        {% endfor %}
+
+        {% if unavailable_count %}
+            <p class="message message-warning" role="alert">
+                {{ unavailable_count }} cart item(s) are invalid or no longer available.
+                Remove them before placing an order.
+            </p>
+        {% endif %}
+
+        <section class="cart-items" aria-label="Cart items">
+            {% for item in cart_items %}
+                <article class="card cart-item">
+                    <div>
+                        <h2>{{ item.food.name }}</h2>
+                        <p>₹{{ item.food.price }} each</p>
+                        <p>Subtotal: <strong>₹{{ item.subtotal }}</strong></p>
+                    </div>
+                    <form
+                        class="cart-quantity-form"
+                        method="post"
+                        action="{% url 'cart_update' item.food.id %}"
+                    >
+                        {% csrf_token %}
+                        <label class="form-label">
+                            Quantity
+                            <input
+                                class="form-control"
+                                type="number"
+                                name="quantity"
+                                min="1"
+                                max="100"
+                                value="{{ item.quantity }}"
+                                required
+                            >
+                        </label>
+                        <button
+                            class="btn btn-outline"
+                            type="submit"
+                            name="action"
+                            value="set"
+                        >Update</button>
+                        <button class="text-button" type="submit" name="action" value="remove">
+                            Remove
+                        </button>
+                    </form>
+                </article>
+            {% empty %}
+                <p class="empty-state" role="status">Your cart is empty.</p>
+            {% endfor %}
+        </section>
+
+        {% if cart_items or unavailable_count %}
+            <form class="cart-clear-form" method="post" action="{% url 'cart_clear' %}">
+                {% csrf_token %}
+                <button class="text-button" type="submit">Clear cart</button>
+            </form>
+        {% endif %}
+
+        <section class="card checkout-panel" aria-label="Checkout">
+            <h2>Total: ₹{{ total }}</h2>
+            {% if cart_items and order_allowed %}
+                <form method="post" action="{% url 'place_order' %}">
                     {% csrf_token %}
-                    <label>
-                        Quantity
+                    <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+                    <label class="form-label">
+                        Your name
                         <input
-                            type="number"
-                            name="quantity"
-                            min="1"
-                            max="100"
-                            value="{{ item.quantity }}"
+                            class="form-control"
+                            name="customer_name"
+                            maxlength="150"
+                            autocomplete="name"
                             required
                         >
                     </label>
-                    <button class="button button-secondary" type="submit" name="action" value="set">
-                        Update
-                    </button>
-                    <button class="text-button" type="submit" name="action" value="remove">
-                        Remove
-                    </button>
+                    <label class="form-label">
+                        Mobile number
+                        <input
+                            class="form-control"
+                            name="customer_phone"
+                            type="tel"
+                            maxlength="15"
+                            autocomplete="tel"
+                            required
+                        >
+                    </label>
+                    <button class="btn btn-primary button-wide" type="submit">Place order</button>
                 </form>
-            </article>
-        {% empty %}
-            <p class="empty-state">Your cart is empty.</p>
-        {% endfor %}
-    </section>
-
-    {% if cart_items or unavailable_count %}
-        <form class="cart-clear-form" method="post" action="{% url 'cart_clear' %}">
-            {% csrf_token %}
-            <button class="text-button" type="submit">Clear cart</button>
-        </form>
-    {% endif %}
-
-    <section class="panel checkout-panel">
-        <h2>Total: ₹{{ total }}</h2>
-        {% if cart_items and order_allowed %}
-            <form method="post" action="{% url 'place_order' %}">
-                {% csrf_token %}
-                <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
-                <label>
-                    Your name
-                    <input name="customer_name" maxlength="150" autocomplete="name" required>
-                </label>
-                <label>
-                    Mobile number
-                    <input
-                        name="customer_phone"
-                        type="tel"
-                        maxlength="15"
-                        autocomplete="tel"
-                        required
-                    >
-                </label>
-                <button class="button button-wide" type="submit">Place order</button>
-            </form>
-        {% elif cart_items %}
-            <p class="muted">Scan the matching table QR code to place this order.</p>
-        {% endif %}
-    </section>
-</main>
-</body>
-</html>
+            {% elif cart_items %}
+                <p class="muted">Scan the matching table QR code to place this order.</p>
+            {% endif %}
+        </section>
+    </div>
+</div>
+{% endblock %}

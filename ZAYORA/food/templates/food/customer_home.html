@@ -1,135 +1,137 @@
+{% extends "base.html" %}
 {% load static %}
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Discover restaurants and menus on Zayaro.">
-    <title>Discover | Zayaro</title>
-    <link rel="stylesheet" href="{% static 'food/css/ordering.css' %}">
-</head>
-<body>
-{% include "food/public_navigation.html" %}
-<main class="page-shell customer-home">
-    <section class="customer-hero" aria-labelledby="customer-home-title">
-        <div>
-            <p class="eyebrow">Good food, one scan away</p>
-            <h1 id="customer-home-title">Find your next favourite.</h1>
-            <p class="muted">
-                Explore restaurant menus, then scan a table QR when you are ready
-                to order dine-in.
-            </p>
-            <div class="button-row">
-                <a class="button" href="{% url 'restaurant_list' %}">Explore restaurants</a>
-                <a class="button button-secondary" href="{% url 'qr_ordering_guide' %}">
-                    How QR ordering works
-                </a>
-            </div>
-        </div>
-        <div class="customer-hero-art" aria-hidden="true">
-            <span class="hero-orbit hero-orbit-one"></span>
-            <span class="hero-orbit hero-orbit-two"></span>
-            <span class="hero-food-mark">&#10022;</span>
-        </div>
-    </section>
 
-    <section class="customer-section" aria-labelledby="restaurants-title">
-        <header class="section-title-row">
+{% block title %}Discover | Zayaro{% endblock %}
+{% block meta_description %}Discover restaurants and menus on Zayaro.{% endblock %}
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'food/css/customer.css' %}">
+{% endblock %}
+{% block header %}{% include "food/public_navigation.html" %}{% endblock %}
+
+{% block content %}
+<div class="customer-page">
+    <div class="page-container">
+        <section class="customer-hero" aria-labelledby="customer-home-title">
             <div>
-                <p class="eyebrow">Explore</p>
-                <h2 id="restaurants-title">Restaurants</h2>
-            </div>
-            <a class="text-link" href="{% url 'restaurant_list' %}">See all</a>
-        </header>
-        <div class="restaurant-grid">
-            {% for restaurant in restaurants %}
-                <article class="panel restaurant-card public-restaurant-card">
-                    <div class="restaurant-card-art" aria-hidden="true">
-                        <span>{{ restaurant.name|slice:":1"|upper }}</span>
-                    </div>
-                    <div>
-                        <h3>
-                            <a href="{% url 'restaurant_detail' restaurant.id %}">
-                                {{ restaurant.name }}
-                            </a>
-                        </h3>
-                        {% if restaurant.description %}
-                            <p>{{ restaurant.description }}</p>
-                        {% endif %}
-                        <p class="muted">{{ restaurant.address }}</p>
-                    </div>
-                    <a class="text-link" href="{% url 'restaurant_detail' restaurant.id %}">
-                        View menu
+                <p class="eyebrow">Good food, one scan away</p>
+                <h1 id="customer-home-title">Find your next favourite.</h1>
+                <p class="muted">
+                    Explore restaurant menus, then scan a table QR when you are ready
+                    to order dine-in.
+                </p>
+                <div class="button-row">
+                    <a class="btn btn-primary" href="{% url 'restaurant_list' %}">
+                        Explore restaurants
                     </a>
-                </article>
-            {% empty %}
-                <p class="empty-state">
-                    No restaurants are listed yet. Check back after a restaurant joins Zayaro.
-                </p>
-            {% endfor %}
-        </div>
-    </section>
-
-    <section class="customer-section" aria-labelledby="dishes-title">
-        <header class="section-title-row">
-            <div>
-                <p class="eyebrow">On the menu</p>
-                <h2 id="dishes-title">Available dishes</h2>
+                    <a class="btn btn-outline" href="{% url 'qr_ordering_guide' %}">
+                        How QR ordering works
+                    </a>
+                </div>
             </div>
-            <a class="text-link" href="{% url 'restaurant_list' %}">Browse menus</a>
-        </header>
-        <div class="menu-grid">
-            {% for food in featured_foods %}
-                <article class="panel food-card customer-food-card">
-                    {% if food.image %}
-                        <img
-                            class="food-image"
-                            src="{{ food.image.url }}"
-                            alt="{{ food.name }}"
-                            loading="lazy"
-                        >
-                    {% else %}
-                        <div class="food-image food-image-placeholder" aria-hidden="true">
-                            {{ food.name|slice:":1"|upper }}
-                        </div>
-                    {% endif %}
-                    <div class="food-card-content">
-                        <p class="eyebrow">{{ food.restaurant.name }}</p>
-                        <h3>{{ food.name }}</h3>
-                        {% if food.description %}<p>{{ food.description }}</p>{% endif %}
-                        <strong class="price">₹{{ food.price }}</strong>
-                        <a
-                            class="text-link"
-                            href="{% url 'restaurant_detail' food.restaurant.id %}"
-                        >View restaurant menu</a>
-                    </div>
-                </article>
-            {% empty %}
-                <p class="empty-state">
-                    Available menu items will appear here when restaurants add them.
-                </p>
-            {% endfor %}
-        </div>
-    </section>
+            <div class="customer-hero-art" aria-hidden="true">
+                <span class="hero-orbit hero-orbit-one"></span>
+                <span class="hero-orbit hero-orbit-two"></span>
+                <span class="hero-food-mark">&#10022;</span>
+            </div>
+        </section>
 
-    <section class="customer-shortcuts" aria-label="More on Zayaro">
-        <a class="panel shortcut-card" href="{% url 'reels_feed' %}">
-            <span class="shortcut-icon" aria-hidden="true">&#9654;</span>
-            <span>
-                <strong>Watch Reels</strong>
-                <small>Explore public Instagram embeds</small>
-            </span>
-            <span aria-hidden="true">&rarr;</span>
-        </a>
-        <a class="panel shortcut-card" href="{% url 'offers' %}">
-            <span class="shortcut-icon" aria-hidden="true">&#10022;</span>
-            <span>
-                <strong>Offers</strong>
-                <small>See currently configured deals</small>
-            </span>
-            <span aria-hidden="true">&rarr;</span>
-        </a>
-    </section>
-</main>
-</body>
-</html>
+        <section class="customer-section" aria-labelledby="restaurants-title">
+            <header class="section-title-row">
+                <div>
+                    <p class="eyebrow">Explore</p>
+                    <h2 id="restaurants-title">Restaurants</h2>
+                </div>
+                <a class="text-link" href="{% url 'restaurant_list' %}">See all</a>
+            </header>
+            <div class="restaurant-grid">
+                {% for restaurant in restaurants %}
+                    <article class="card restaurant-card public-restaurant-card">
+                        <div class="restaurant-card-art" aria-hidden="true">
+                            <span>{{ restaurant.name|slice:":1"|upper }}</span>
+                        </div>
+                        <div>
+                            <h3>
+                                <a href="{% url 'restaurant_detail' restaurant.id %}">
+                                    {{ restaurant.name }}
+                                </a>
+                            </h3>
+                            {% if restaurant.description %}
+                                <p>{{ restaurant.description }}</p>
+                            {% endif %}
+                            <p class="muted">{{ restaurant.address }}</p>
+                        </div>
+                        <a class="text-link" href="{% url 'restaurant_detail' restaurant.id %}">
+                            View menu
+                        </a>
+                    </article>
+                {% empty %}
+                    <p class="empty-state">
+                        No restaurants are listed yet. Check back after a restaurant joins Zayaro.
+                    </p>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="customer-section" aria-labelledby="dishes-title">
+            <header class="section-title-row">
+                <div>
+                    <p class="eyebrow">On the menu</p>
+                    <h2 id="dishes-title">Available dishes</h2>
+                </div>
+                <a class="text-link" href="{% url 'restaurant_list' %}">Browse menus</a>
+            </header>
+            <div class="menu-grid">
+                {% for food in featured_foods %}
+                    <article class="card food-card customer-food-card">
+                        {% if food.image %}
+                            <img
+                                class="food-image"
+                                src="{{ food.image.url }}"
+                                alt="{{ food.name }}"
+                                loading="lazy"
+                            >
+                        {% else %}
+                            <div class="food-image-placeholder" aria-hidden="true">
+                                {{ food.name|slice:":1"|upper }}
+                            </div>
+                        {% endif %}
+                        <div class="food-card-content">
+                            <p class="eyebrow">{{ food.restaurant.name }}</p>
+                            <h3>{{ food.name }}</h3>
+                            {% if food.description %}<p>{{ food.description }}</p>{% endif %}
+                            <strong class="price">₹{{ food.price }}</strong>
+                            <a
+                                class="text-link"
+                                href="{% url 'restaurant_detail' food.restaurant.id %}"
+                            >View restaurant menu</a>
+                        </div>
+                    </article>
+                {% empty %}
+                    <p class="empty-state">
+                        Available menu items will appear here when restaurants add them.
+                    </p>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="customer-shortcuts" aria-label="More on Zayaro">
+            <a class="card shortcut-card" href="{% url 'reels_feed' %}">
+                <span class="shortcut-icon" aria-hidden="true">&#9654;</span>
+                <span>
+                    <strong>Watch Reels</strong>
+                    <small>Explore public Instagram embeds</small>
+                </span>
+                <span aria-hidden="true">&rarr;</span>
+            </a>
+            <a class="card shortcut-card" href="{% url 'offers' %}">
+                <span class="shortcut-icon" aria-hidden="true">&#10022;</span>
+                <span>
+                    <strong>Offers</strong>
+                    <small>See currently configured deals</small>
+                </span>
+                <span aria-hidden="true">&rarr;</span>
+            </a>
+        </section>
+    </div>
+</div>
+{% endblock %}
