@@ -143,6 +143,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 MEDIA_URL = os.environ.get("DJANGO_MEDIA_URL", "/media/").strip() or "/media/"
 if not MEDIA_URL.endswith("/"):
